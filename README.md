@@ -308,4 +308,4 @@ Y-LAB est appelé à évoluer : ce dépôt sera complété à chaque nouvelle é
 
 ---
 
-*Réalisé par [Yacine Harrache](https://github.com/yacinehrc) — BTS SIO SLAM | EPSI Lille*
+*Réalisé par [Yacine Harrache](https://github.com/yacinehrc) — Étudiant en 2ème année de BTS SIO SLAM | EPSI Lille*
