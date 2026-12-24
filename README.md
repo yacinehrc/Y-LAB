@@ -86,7 +86,7 @@ Un switch manageable, configurable depuis un navigateur web.
 | --- | --- |
 | **Cockpit** | Administration du serveur depuis le navigateur : état du système, services, journaux, terminal |
 | **Incus** | Gestion de conteneurs et de machines virtuelles, pour isoler les projets |
-| **Dev Studio** | Mon environnement de développement : création d'applications, appels API, envoi de mails, terminal |
+| **Dev Studio** | Mon environnement de développement : création d'applications web, simulation de requête HTTP, envoie de mes dépôt sur Github ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | **Gitea** | Hébergement de mes dépôts Git en local |
 | **Beszel** | Supervision : processeur, mémoire, disque et réseau en temps réel |
 | **Tableau de bord** | Page d'accueil qui regroupe les accès à tous les services |
