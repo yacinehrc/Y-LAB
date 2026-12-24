@@ -79,16 +79,16 @@
 
 | Service | Rôle |
 | --- | --- |
-| **Cockpit** | Administration du HP EliteDesk 800 G3 Mini depuis le navigateur |
-| **Incus** | Conteneurs et machines virtuelles, pour isoler les projets |
+| [**Cockpit**](https://cockpit-project.org/) | Administration du HP EliteDesk 800 G3 Mini depuis le navigateur |
+| [**Incus**](https://linuxcontainers.org/incus/) | Conteneurs et machines virtuelles, pour isoler les projets |
 | **Dev Studio** | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
-| **Gitea** | Hébergement de mes dépôts Git en local |
-| **Beszel** | Supervision : processeur, mémoire, disque et réseau |
+| [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
+| [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
 | **Tableau de bord** | Page d'accueil qui regroupe les accès à tous les services |
-| **Open WebUI** | Interface de discussion avec l'IA locale |
+| [**Open WebUI**](https://openwebui.com/) | Interface de discussion avec l'IA locale |
 | **Relais IA** | Allume le PC Gamer & IA quand une question arrive et transmet la réponse |
 
-**Accès à distance** — **Tailscale** pour l'administration, et un **tunnel Cloudflare** réservé aux projets que je veux rendre publics.
+**Accès à distance** — [**Tailscale**](https://tailscale.com/) pour l'administration, et un [**tunnel Cloudflare**](https://developers.cloudflare.com/cloudflare-one/) réservé aux projets que je veux rendre publics.
 
 ---
 
