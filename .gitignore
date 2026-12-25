@@ -1,0 +1,8 @@
+__pycache__/
+data/
+config.json
+homelab.json
+*.db
+*.db-wal
+*.db-shm
+*.env
