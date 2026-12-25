@@ -321,7 +321,7 @@ Le port qui mène à la box Internet regroupe tous les appareils situés derriè
 
 ![Page Homelab du Stream Deck](./Images/06-monitor-streamdeck.png)
 
-Le Stream Deck est un écran tactile piloté par un script Python sur le PC Gamer & IA. Sa page Homelab demande un résumé au serveur : totaux, ports du switch, électricité et température de chaque composant. Les alertes de nouvel appareil y arrivent aussi.
+Le [Stream Deck](https://github.com/yacinehrc/StreamDeck_Python) est un écran tactile piloté par un script Python sur le PC Gamer & IA. Sa page Homelab demande un résumé au serveur : totaux, ports du switch, électricité et température de chaque composant. Les alertes de nouvel appareil y arrivent aussi.
 
 ### Mesuré ou estimé
 
