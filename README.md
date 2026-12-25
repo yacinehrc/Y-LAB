@@ -1,7 +1,8 @@
 # Y-LAB
 
 <p align="center">
-  <img src="./Images/00-logo.png" alt="Logo Y-LAB" width="320">
+  <img width="1493" height="640" alt="image" src="https://github.com/user-attachments/assets/e9809909-a87d-43d9-9c28-ade883c8d1b1" />
+
 </p>
 
 > **Y-LAB** est mon homelab : un réseau personnel pour héberger mes projets de développement et pratiquer l'administration système et réseau. Il repose sur un serveur **HP EliteDesk 800 G3 Mini**, un **PC Gamer & IA** et un switch manageable **Tenda TEG2205D**, avec une **IA locale à la demande** : le PC Gamer & IA est éteint, le HP EliteDesk 800 G3 Mini l'allume quand une question arrive, puis il s'éteint tout seul. L'ensemble est surveillé par **Y-LAB Monitor**, mon tableau de bord en Python relié au switch.
