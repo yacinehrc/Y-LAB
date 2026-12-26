@@ -1,97 +1,151 @@
 # Y-LAB Monitor
 
-Dashboard de supervision du homelab. Il n'affiche que ce qu'il mesure : aucune machine n'est écrite à l'avance.
+Mon tableau de bord de supervision, en Python. Il n'affiche que ce qu'il mesure : aucune machine n'est écrite à l'avance.
 
-## 1. Installer le serveur
+L'idée et le schéma général sont dans le [README principal](../../README.md#supervision--y-lab-monitor).
 
-Copie ce dossier sur la machine Debian qui reste allumée (le HP), puis, dans le dossier :
+## Sommaire
+
+- [Installation](#installation)
+- [Détection d'un nouvel appareil](#détection-dun-nouvel-appareil)
+- [Services](#services)
+- [Internet](#internet)
+- [Suivi des machines](#suivi-des-machines)
+- [Allumer et éteindre une machine](#allumer-et-éteindre-une-machine)
+- [Assistant IA](#assistant-ia)
+- [Sauvegardes](#sauvegardes)
+- [Alertes Discord](#alertes-discord)
+- [Stream Deck](#stream-deck)
+- [Températures et électricité](#températures-et-électricité)
+- [Fichiers](#fichiers)
+- [Dépannage](#dépannage)
+- [Sécurité](#sécurité)
+- [Logos](#logos)
+
+---
+
+## Installation
+
+Le switch doit être un **Tenda TEG2205D** (testé avec le firmware V64.47.11.70). Un autre modèle demanderait d'adapter la classe `TendaSwitch`. Sans switch compatible, le reste fonctionne avec un simple balayage du réseau.
+
+**1. Copier le dossier sur le HP EliteDesk 800 G3 Mini :**
 
 ```bash
+scp -r Scripts/Y-LAB-Monitor USER@XX.XX.XX.XX:ylab-monitor
+```
+
+**2. Sur le HP EliteDesk 800 G3 Mini :**
+
+```bash
+cd ~/ylab-monitor
 sudo bash install-serveur.sh
 ```
 
-Le script demande un mot de passe pour le dashboard, puis l'adresse et le mot de passe du switch.
-Ouvre ensuite `http://IP-DU-SERVEUR:8099`. L'agent de cette machine est installé en même temps.
+Le script demande un mot de passe pour le tableau de bord, l'adresse IP et le mot de passe du switch, puis le disque où mettre les sauvegardes. Il installe aussi l'agent de cette machine. La page est ensuite disponible sur `http://XX.XX.XX.XX:8099`.
 
-Changer un mot de passe plus tard : `sudo ylab-setup`.
+Pour changer un mot de passe plus tard : `sudo ylab-setup`.
 
-### Sur Windows, sans attendre
+**3. Ajouter une machine** — la brancher au switch et lui donner un nom, ouvrir sa fiche, copier la commande Linux ou Windows affichée, puis la lancer sur la machine. Les mesures arrivent en quelques secondes.
 
-1. Installe Python depuis python.org, si tu ne l'as pas.
-2. Double-clique sur `Demarrer-Windows.bat`. Il demande les mots de passe la première fois, puis ouvre le dashboard. Garde sa fenêtre ouverte.
-3. Double-clique sur `Installer-agent-Windows.bat` et réponds `O` à la question sur les capteurs : RAM, stockage et températures de ce PC arrivent dans le dashboard.
+Sur un Debian minimal, installer d'abord `curl` et `sudo`. Sur Proxmox, connecté en root, retirer `sudo` de la commande.
 
-Si Windows demande une autorisation réseau pour Python, accepte pour les réseaux privés, sinon les autres machines ne pourront pas envoyer leurs mesures.
+**Mettre à jour** — copier la nouvelle version, puis relancer `sudo bash install-serveur.sh`. Les noms, les mots de passe et l'historique sont conservés. Relancer aussi la commande d'installation de l'agent sur les autres machines.
 
-## 2. Ajouter une machine
+La version d'avant les services et l'IA est gardée dans `/opt/ylab-monitor.avant`. Pour y revenir :
 
-1. Branche-la au switch : le pop-up « Nouvel appareil détecté » apparaît.
-2. Donne-lui un nom.
-3. Sur sa page, copie la commande Linux ou Windows et lance-la sur la machine. RAM, stockage et températures arrivent en quelques secondes.
+```bash
+sudo rm -r /opt/ylab-monitor && sudo mv /opt/ylab-monitor.avant /opt/ylab-monitor
+sudo systemctl restart ylab-monitor
+```
 
-Sur un Debian minimal, installe d'abord `curl` et `sudo`. Sur Proxmox, connecté en root, retire `sudo` de la commande.
+**Déménager le serveur** — l'installer sur la nouvelle machine, puis relancer la commande d'agent de chaque machine : elle remplace l'ancienne adresse. Pour garder les noms et l'historique, arrêter `ylab-monitor` des deux côtés et copier `/var/lib/ylab-monitor` avant (puis `sudo chown -R ylab:ylab /var/lib/ylab-monitor`).
 
-## Mes services (barre de gauche)
+### Essayer sur Windows
 
-Trois menus : Services, Sauvegardes et Internet. Le titre ouvre la page, le chevron déplie ou replie. Une pastille rouge compte les problèmes, même menu replié.
+1. Installer Python depuis python.org.
+2. Double-cliquer sur `Demarrer-Windows.bat`. Il demande les mots de passe la première fois, puis ouvre le tableau de bord. Garder sa fenêtre ouverte.
+3. Double-cliquer sur `Installer-agent-Windows.bat` et répondre `O` à la question sur les capteurs.
 
-- Un clic ouvre le service dans un nouvel onglet. Pastille verte : il répond. Rouge : il ne répond pas, la raison s'affiche au survol.
-- Le crayon change le nom, l'adresse, le logo et la place dans la liste, ou supprime le service.
-- « Ajouter un service » : le logo est choisi d'après le nom, sinon récupéré sur le site. Tu peux aussi importer une image.
-- Une adresse du serveur suit celle utilisée pour ouvrir le dashboard : les liens marchent chez toi comme par Tailscale.
-- Un service qui tombe ou qui revient est noté dans le journal.
+Si Windows demande une autorisation réseau pour Python, l'accepter pour les réseaux privés, sinon les autres machines ne pourront pas envoyer leurs mesures.
+
+---
+
+## Détection d'un nouvel appareil
+
+```mermaid
+sequenceDiagram
+    participant N as Nouvel appareil
+    participant S as Switch
+    participant M as Y-LAB Monitor
+    participant E as PC et Stream Deck
+    N->>S: Branchement du câble
+    loop Toutes les 3 s (15 s si aucun écran n'est ouvert)
+        M->>S: Lecture des ports et des adresses MAC
+        S-->>M: Adresse MAC et numéro de port
+    end
+    Note over M: Adresse MAC inconnue sur un port
+    M-->>E: Alerte « Nouvel appareil »
+    E->>M: Je lui donne un nom
+```
+
+1. **Connexion** — le script se connecte au switch comme le fait sa page d'administration, puis garde la session ouverte.
+2. **Lecture** — il récupère trois informations : les caractéristiques du switch, l'état des ports et la table des adresses MAC.
+3. **Comparaison** — une adresse MAC jamais vue sur un port déclenche une alerte. Un appareil connu qui revient est noté dans l'historique.
+4. **Identification** — il cherche l'adresse IP dans la table ARP, le nom de la machine et le fabricant de la carte réseau.
+5. **Affichage** — l'alerte s'ouvre sur les écrans connectés, et je peux nommer l'appareil.
+
+Au tout premier lancement, les appareils déjà branchés sont enregistrés sans alerte.
+
+Le port qui mène à la Box Internet regroupe tous les appareils situés derrière elle, par exemple ceux en Wi-Fi. Ils n'ouvrent pas cette alerte, sauf si l'option est activée.
+
+**Renommer** — un clic sur un port du switch, ou sur le crayon d'une carte, change le nom et l'icône. Si la machine est éteinte ou le port vide, le nom est gardé pour le port, puis proposé quand un appareil y apparaît.
+
+---
+
+## Services
+
+La barre de gauche contient trois menus dépliables : **Services**, **Sauvegardes** et **Internet**. Le titre ouvre la page, le chevron déplie ou replie, et une pastille rouge compte les problèmes.
+
+- **État** — pastille verte : le service répond. Rouge : il ne répond pas, avec la raison au survol
+- **Modifier** — le crayon change le nom, l'adresse, le logo et l'ordre, ou supprime le service
+- **Ajouter** — le logo est choisi d'après le nom, sinon récupéré sur le site. Une image peut aussi être importée
+- **Adresses** — un service du serveur est ouvert avec l'adresse utilisée pour afficher le tableau de bord. Les liens fonctionnent donc chez moi comme par Tailscale
+- **Disponibilité** — la page Services l'affiche sur 30 jours
+- **Redémarrage** — limité à la liste `UNITS` de `agent.py`. SSH et le réseau n'en font pas partie, pour ne pas perdre l'accès au serveur
 
 La liste de départ (Cockpit, Dev Studio, Gitea, Beszel, Incus, Open WebUI) n'est créée qu'au premier lancement.
 
-## IA locale
+---
 
-« Demander à l'IA » passe par le relais `ia-reveil` du serveur (port 11435), sans le modifier.
+## Internet
 
-- Ouvrir le panneau n'allume pas le PC. Seule une question l'allume. Il s'éteint ensuite avec les règles habituelles du gardien.
-- Chaque question part avec un relevé de l'état du homelab : services, machines, températures, switch, électricité, journal.
-- Elle peut proposer d'ouvrir, d'ajouter ou de modifier un service, et de renommer un appareil ou un port. Rien ne change sans ton clic sur « Confirmer ».
-- Elle ne peut rien supprimer, redémarrer ou installer.
-- « Arrêter » coupe la réponse, mais un PC déjà en train de s'allumer continue de démarrer.
-- Le dashboard demande un contexte de 8192 tokens. Si tu passes d'Open WebUI au dashboard, le modèle peut se recharger (environ une minute).
+La connexion est mesurée une fois par minute. La page montre le temps de réponse, les coupures et le débit. Un test de débit part chaque matin à l'heure du résumé : jusqu'à 350 Mo, chez Cloudflare.
 
-Autre modèle ou autre adresse de relais : ajoute dans `/var/lib/ylab-monitor/config.json`, puis `sudo systemctl restart ylab-monitor` :
+---
 
-```json
-"ia": { "url": "http://127.0.0.1:11435", "model": "qwen3.5:9b" }
-```
+## Suivi des machines
 
-## Alertes Discord
+La fiche d'une machine sous Linux affiche aussi :
 
-1. Dans Discord, sur un serveur à toi : Modifier le salon, Intégrations, Webhooks, Nouveau webhook, Copier l'URL.
-2. Dans le dashboard : « Activer les alertes », colle le lien, puis « Envoyer un test ».
+- les **mises à jour** Debian en attente, recherchées toutes les 6 heures et installées seulement après un clic
+- les **conteneurs Incus**, à démarrer, arrêter ou redémarrer
+- les **services** du système et leur état
+- les **connexions SSH** acceptées et refusées des dernières 24 heures
 
-| Alerte | Envoyée après |
-|---|---|
-| Service, machine toujours allumée | environ 1 min de panne |
-| Température critique (processeur et carte graphique 90 °C, NVMe 75 °C), disque au-dessus de 50 °C, disque plein à 90 %, disque qui montre des signes de panne | environ 1 min |
-| Switch illisible, relais IA arrêté | environ 2 min |
-| Sauvegarde échouée, appareil inconnu, budget électricité | dès que c'est détecté |
-| Coupure Internet de plus d'une minute | au retour de la connexion |
-
-- Un seul message par panne, puis un autre quand c'est réparé.
-- Rien n'est envoyé pendant les 3 minutes qui suivent le démarrage du dashboard.
-- Le PC de l'IA s'éteint normalement : il n'est pas coché dans « Machines toujours allumées ».
-- Sans Internet, les messages partent au retour de la connexion, avec l'heure de la panne.
-- Si le serveur lui-même s'éteint, il ne peut pas prévenir. Il envoie un message à son retour, avec la durée de l'arrêt.
-- Le lien permet d'écrire dans le salon. Il reste dans `config.json`, ne le publie pas.
+---
 
 ## Allumer et éteindre une machine
 
 Chaque machine a un bouton d'alimentation sur sa carte : vert si elle est allumée, gris si elle est éteinte.
 
-- **Allumer** : le serveur envoie le signal Wake-on-LAN pendant 3 minutes, ou jusqu'à ce que la machine réponde. Elle doit être branchée en Ethernet.
-- **Éteindre ou redémarrer** : une fenêtre demande confirmation, puis l'agent de la machine reçoit l'ordre. Windows laisse 15 secondes, et `shutdown /a` annule.
-- L'agent doit être à jour. Sinon, le bouton affiche la commande à relancer.
-- Une extinction demandée ici n'envoie pas d'alerte Discord. Un redémarrage qui ne revient pas au bout de 7 minutes en envoie une.
-- Le serveur du dashboard ne peut pas se rallumer lui-même.
-- Un PC allumé avec ce bouton reste allumé : le gardien n'éteint que les démarrages demandés par le relais IA.
+- **Allumer** — le serveur envoie le signal Wake-on-LAN pendant 3 minutes, ou jusqu'à ce que la machine réponde. Elle doit être branchée en Ethernet
+- **Éteindre ou redémarrer** — après une confirmation, l'agent reçoit l'ordre en réponse à sa mesure suivante. Aucun port n'est ouvert pour cela sur les machines. Windows laisse 15 secondes, et `shutdown /a` annule
+- **Pas de fausse alerte** — une extinction demandée ici n'envoie rien sur Discord. Un redémarrage qui ne revient pas au bout de 7 minutes déclenche une alerte
+- **PC Gamer & IA** — allumé avec ce bouton, il reste allumé : il ne s'éteint tout seul que s'il a été réveillé par le relais IA
 
-Pour rallumer un Linux à distance, active Wake-on-LAN dans son BIOS, puis sur la machine (remplace `eno1` par sa carte) :
+Le serveur du tableau de bord ne peut pas se rallumer lui-même. Si l'agent d'une machine est trop ancien, le bouton affiche la commande à relancer.
+
+Pour rallumer un Linux à distance, activer Wake-on-LAN dans son BIOS, puis sur la machine (remplacer `eno1` par sa carte) :
 
 ```bash
 sudo apt install ethtool
@@ -110,99 +164,189 @@ FIN
 sudo systemctl enable --now wol
 ```
 
-## Sauvegardes sur le DAS
+---
 
-`install-serveur.sh` demande une fois sur quel disque les mettre. Elles vont dans `Sauvegarde/<ordinateur>/<date>/`, visibles par le partage `stockage`.
+## Assistant IA
 
-- **Serveur** : `/var/www`, `/home`, `/srv`, Gitea, bases MariaDB et SQLite, conteneurs Incus, `/etc`, `/opt`, `/root`. Les films de `/srv/stockage` ne sont pas copiés.
-- **Vaultwarden** : sauvegardé avec son conteneur Incus.
-- Les conteneurs, le coffre, les bases et les réglages ne sont lisibles que par root.
-- **Autres ordinateurs** : les dossiers choisis dans la page Sauvegardes, envoyés par l'agent.
-- **Versions** : la dernière de chaque jour sur 7 jours, de chaque semaine sur 4 semaines, et toujours les 3 plus récentes. Un fichier inchangé ne prend la place qu'une fois.
-- Les fichiers appartiennent à root : un PC peut les lire par le partage, pas les modifier.
-- Un ordinateur éteint reçoit 3 signaux de réveil. Sans réponse, il est noté « PC éteint », ce n'est pas un échec. S'il a été réveillé pour ça, il est éteint à la fin, sauf si une session est ouverte.
-- Le DAS n'est pas lui-même sauvegardé : un disque du DAS perdu, c'est ce qu'il contient qui est perdu.
+Le bouton « Demander à l'IA » ouvre une discussion avec l'IA locale, à travers le [relais](../HP-EliteDesk-800-G3-Mini/README.md) (port 11435). Chaque question part avec un relevé du homelab : services, machines, températures, switch, électricité et journal.
 
-Récupérer un fichier : copie-le depuis `Sauvegarde/...`. Pour le serveur (remplace `VERSION`) :
+- **Ouvrir le panneau n'allume pas le PC Gamer & IA**, seule une question l'allume. « Arrêter » coupe la réponse, mais un PC en train de s'allumer continue de démarrer
+- **L'IA propose, je confirme** : elle peut suggérer d'ouvrir, d'ajouter ou de modifier un service, ou de renommer un appareil ou un port. Rien ne change sans un clic
+- **Actions limitées** : elle ne peut rien supprimer, redémarrer ou installer
+- **Contexte de 8192 tokens** : en passant d'Open WebUI au tableau de bord, le modèle peut se recharger (environ une minute)
+
+Pour un autre modèle ou une autre adresse de relais, ajouter dans `/var/lib/ylab-monitor/config.json`, puis lancer `sudo systemctl restart ylab-monitor` :
+
+```json
+"ia": { "url": "http://127.0.0.1:11435", "model": "qwen3.5:9b" }
+```
+
+---
+
+## Sauvegardes
+
+Chaque nuit à 3 h, les ordinateurs sont copiés l'un après l'autre sur un disque du DAS, dans `Sauvegarde/<ordinateur>/<date>/`.
+
+| HP EliteDesk 800 G3 Mini | Copié ? |
+| --- | --- |
+| Sites (`/var/www`), dossiers personnels (`/home`), `/srv` et Gitea | Oui |
+| Documents de FileBrowser et ONLYOFFICE (`/srv/stockage/documents`) | Oui, deux fois : sur le DAS et sur le SSD du HP EliteDesk 800 G3 Mini |
+| Bases MariaDB et SQLite | Oui |
+| Conteneurs Incus | Oui |
+| Vaultwarden | Oui, deux fois : son conteneur Incus et une copie vérifiée du coffre, si [`sauvegarde-coffre.sh`](../Services/sauvegarde-coffre.sh) est installé |
+| Réglages du système (`/etc`, `/opt`, `/root`) | Oui |
+| Films, séries et téléchargements (`/srv/stockage/media`) | **Non** |
+| Le reste de `/srv/stockage` | **Non** |
+
+**Les deux copies des documents :**
+
+| Copie | Emplacement | Elle protège si |
+| --- | --- | --- |
+| 1 | DAS, avec le reste de la sauvegarde | un fichier est supprimé ou modifié par erreur |
+| 2 | SSD du HP EliteDesk 800 G3 Mini, dans `/var/backups/ylab-documents` | un disque du DAS tombe en panne |
+
+Les deux sont dans la même pièce : elles ne protègent pas d'un vol ou d'un incendie. Les autres sauvegardes sont seulement sur le DAS.
+
+- **Autres ordinateurs** — les dossiers choisis dans la page Sauvegardes, envoyés par l'agent
+- **Versions** — la dernière de chaque jour sur 7 jours, de chaque semaine sur 4 semaines, et toujours les 3 plus récentes. Un fichier inchangé n'occupe la place qu'une fois
+- **PC éteint** — il reçoit 3 signaux de réveil, puis il est éteint à la fin si personne ne l'utilise. S'il ne répond pas, ce n'est pas compté comme un échec
+- **Fichiers protégés** — un ordinateur peut lire ses sauvegardes sur le réseau, mais pas les modifier. Les réglages, les bases MariaDB, le coffre, les conteneurs et la deuxième copie des documents sont réservés à l'administrateur
+- **Problème de disque** — la sauvegarde est refusée si le disque n'est pas monté, pour ne pas remplir celui du système. Si les documents sont introuvables, ou si le SSD manque de place, elle est signalée comme incomplète
+
+> La sauvegarde du PC Gamer & IA est développée, mais pas encore testée en conditions réelles.
+
+**Restaurer** — remplacer `VERSION`, et `/mnt/das1` par le disque choisi :
 
 ```bash
 S="/mnt/das1/Sauvegarde/HP/VERSION"
-sudo rsync -a "$S/Fichiers/var/www/" /var/www/            # puis remets les droits, notés dans droits-Fichiers.txt.gz
-sudo zcat "$S/Bases/mariadb.sql.gz" | sudo mariadb          # remplace TOUTES les bases
-sudo incus import "$S/Conteneurs/openwebui.tar.gz"          # le conteneur ne doit plus exister
+sudo rsync -a "$S/Fichiers/var/www/" /var/www/
+sudo rsync -a /var/backups/ylab-documents/VERSION/ /srv/stockage/documents/
+sudo zcat "$S/Bases/mariadb.sql.gz" | sudo mariadb
+sudo incus import "$S/Conteneurs/openwebui.tar.gz"
 ```
 
-Changer de disque : modifie `disque` dans `/var/lib/ylab-sauvegarde/config.json`, puis `sudo systemctl restart ylab-sauvegarde`.
+- Les droits d'origine des fichiers copiés sur le DAS sont notés dans `droits-Fichiers.txt.gz`. La copie du SSD garde les siens
+- La commande MariaDB remplace **toutes** les bases
+- Le conteneur ne doit plus exister avant `incus import`
 
-## Services, Internet, mises à jour
+**Changer de disque** — modifier `disque` dans `/var/lib/ylab-sauvegarde/config.json`, puis lancer `sudo systemctl restart ylab-sauvegarde`.
 
-- **Redémarrer un service** : liste fixe dans `agent.py` (`UNITS`). SSH et le réseau n'y sont pas, pour ne pas perdre l'accès.
-- **Internet** : une mesure par minute, et un test de débit chaque matin à l'heure du résumé (jusqu'à 350 Mo par test, chez Cloudflare).
-- **Mises à jour** : cherchées toutes les 6 h, installées seulement quand tu cliques.
-- **Santé des disques** : lue avec les températures. Une alerte part au premier secteur illisible.
+---
 
-## Donner un nom à un appareil
+## Alertes Discord
 
-Clique sur un port du switch, ou sur le crayon d'une carte : tu changes le nom et l'icône.
-Si la machine est éteinte ou le port vide, le nom est gardé pour le port, puis proposé quand un appareil y apparaît.
+Un message arrive sur Discord quand quelque chose tombe en panne, puis un autre quand c'est réparé, avec la durée de la panne.
 
-## Mettre à jour
+| Alerte | Seuil | Envoyée après |
+| --- | --- | --- |
+| **Service** | Il ne répond plus | ≈ 1 min |
+| **Machine toujours allumée** | Son agent ne répond plus | ≈ 1 min |
+| **Température critique** | Processeur et carte graphique 90 °C, NVMe 75 °C, disque 50 °C (réglable) | ≈ 1 min |
+| **Disque fragile** | Il montre des signes de panne, dès le premier secteur illisible | ≈ 1 min |
+| **Disque presque plein** | 90 % | ≈ 1 min |
+| **Switch** | Il n'est plus lisible | ≈ 2 min |
+| **Relais IA** | Il ne répond plus | ≈ 2 min |
+| **Sauvegarde** | Elle a échoué ou elle est incomplète | À la fin de la sauvegarde |
+| **Internet** | Coupure de plus d'une minute | Au retour de la connexion |
+| **Appareil inconnu** | Il arrive pour la première fois sur le réseau | ≈ 1 min |
+| **Budget électricité** | 80 %, puis 100 % du budget du mois | ≈ 10 min |
 
-Copie la nouvelle version du dossier sur le serveur et relance `sudo bash install-serveur.sh`. Noms, mots de passe et historique sont conservés.
+**Résumé du matin** — un message arrive à 8 h avec les sauvegardes, les pannes, Internet, l'état des machines et l'électricité de la veille. Il est préparé par le serveur, sans allumer le PC Gamer & IA.
 
-La version d'avant les services et l'IA est gardée dans `/opt/ylab-monitor.avant`. Pour y revenir :
+→ **Alerter pour chaque machine éteinte écarté** — le PC Gamer & IA s'éteint exprès, j'aurais reçu un message à chaque fois.
 
-```bash
-sudo rm -r /opt/ylab-monitor && sudo mv /opt/ylab-monitor.avant /opt/ylab-monitor
-sudo systemctl restart ylab-monitor
-```
+→ **Machines toujours allumées choisies** — seules celles qui sont cochées déclenchent une alerte. Par défaut, ce sont les machines sous Linux.
 
-## Températures
+Le délai évite un message pour un simple redémarrage, et chaque type d'alerte peut être désactivé. Rien n'est envoyé pendant les 3 minutes qui suivent le démarrage du tableau de bord.
 
-| Composant | Linux | Windows |
-|---|---|---|
-| Processeur, carte mère | sondes du noyau | LibreHardwareMonitor et le pilote PawnIO |
-| RAM | sonde des barrettes (`jc42`, `spd5118`) | LibreHardwareMonitor |
-| Disques internes | noyau et `smartctl` | SMART de Windows, puis `smartctl` |
-| Disques USB (DAS) | `smartctl` | `smartctl` |
-| Carte NVIDIA | `nvidia-smi` | `nvidia-smi` |
+**Limite** — si le HP EliteDesk 800 G3 Mini s'éteint ou perd Internet, il ne peut pas prévenir sur le moment. Après une coupure Internet, les messages partent au retour de la connexion, avec l'heure de la panne. Après un arrêt de plus de 5 minutes, il indique combien de temps il a duré.
 
-L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smartmontools. Les disques sont lus toutes les 5 minutes, et un disque en veille n'est pas réveillé.
-Certains boîtiers USB bloquent la lecture SMART : le dashboard affiche alors « pas de sonde ».
-La RAM n'a une température que si les barrettes ont une sonde.
+**Activation :**
+
+1. Dans Discord : **Modifier le salon**, **Intégrations**, **Webhooks**, **Nouveau webhook**, puis **Copier l'URL**
+2. Dans le tableau de bord : **Activer les alertes**, coller le lien, puis **Envoyer un test**
+
+> Ce lien permet à n'importe qui d'écrire dans le salon. Il reste dans `config.json`, sur le serveur, et ne doit jamais être publié.
+
+---
 
 ## Stream Deck
 
-StreamDeck Python peut afficher ce dashboard dans sa page Homelab : ⚙, onglet Homelab, puis l'adresse et le mot de passe du dashboard.
+![Page Homelab du Stream Deck : totaux, ports du switch, électricité et températures](../../Images/06-monitor-streamdeck.png)
 
-## Électricité
+Mon [Stream Deck](https://github.com/yacinehrc/StreamDeck_Python) est un écran tactile piloté par un script Python sur le PC Gamer & IA. Sa page Homelab demande un résumé au serveur : totaux, ports du switch, électricité et température de chaque composant. Les alertes de nouvel appareil y arrivent aussi.
 
-- Mesuré : la puce du processeur (Intel, AMD) et la carte NVIDIA.
-- Estimé : le reste de la machine, les disques et les pertes de l'alimentation. C'est indiqué « estimation ».
-- Avec un wattmètre, clique sur « Modifier » et saisis la valeur : elle remplace l'estimation. C'est aussi la façon de compter la box ou la TV.
-- Prix par défaut : 0,2001 €/kWh, Tarif Bleu EDF Base 3 ou 6 kVA, TTC, depuis le 1er août 2026. « Régler le tarif » le change.
-- Les kWh sont comptés quand le serveur tourne. L'abonnement n'est pas inclus.
+Pour le relier : ⚙, onglet Homelab, puis l'adresse et le mot de passe du tableau de bord.
 
-## Déménager le serveur vers une autre machine
+---
 
-Installe le serveur sur la nouvelle machine, puis relance la commande d'agent de chaque machine : elle remplace l'ancienne adresse.
-Pour garder noms et historique, arrête `ylab-monitor` des deux côtés et copie `/var/lib/ylab-monitor` avant (`sudo chown -R ylab:ylab /var/lib/ylab-monitor` après la copie).
+## Températures et électricité
+
+| Composant | Linux | Windows |
+| --- | --- | --- |
+| Processeur, carte mère | Sondes du noyau | LibreHardwareMonitor et le pilote PawnIO |
+| RAM | Sonde des barrettes (`jc42`, `spd5118`) | LibreHardwareMonitor |
+| Disques internes | Noyau et `smartctl` | SMART de Windows, puis `smartctl` |
+| Disques USB (DAS) | `smartctl` | `smartctl` |
+| Carte NVIDIA | `nvidia-smi` | `nvidia-smi` |
+
+L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smartmontools. Les disques sont lus toutes les 5 minutes, et un disque en veille n'est pas réveillé. Sans sonde, rien n'est inventé : la page affiche « pas de sonde ». C'est le cas avec certains boîtiers USB et certaines barrettes de RAM.
+
+| Électricité | Origine |
+| --- | --- |
+| Processeur (Intel, AMD) et carte NVIDIA | Mesurée quand le matériel le permet |
+| Reste de la machine | Estimée : carte mère, disques et pertes de l'alimentation |
+
+- **Wattmètre** — il reste la référence : la valeur saisie avec « Modifier » remplace l'estimation. C'est aussi la façon de compter la box ou la TV
+- **Prix** — par défaut 0,2001 €/kWh, Tarif Bleu EDF Base 3 ou 6 kVA, TTC, depuis le 1er août 2026. « Régler le tarif » le change. L'abonnement n'est pas inclus
+- **Historique** — la consommation est détaillée mois par mois, avec un budget mensuel à définir. Elle est comptée quand le serveur tourne
+
+---
+
+## Fichiers
+
+| Fichier | Rôle |
+| --- | --- |
+| [`server.py`](./server.py) | Interroge le switch, reçoit les mesures, garde 14 jours d'historique et fournit la page web |
+| [`services.py`](./services.py) | Garde la liste des services, trouve leur logo et vérifie qu'ils répondent |
+| [`ia.py`](./ia.py) | Pose les questions à l'IA locale à travers le relais |
+| [`alertes.py`](./alertes.py) | Détecte les pannes et envoie les messages sur Discord |
+| [`allumage.py`](./allumage.py) | Allume les machines par Wake-on-LAN, les éteint et les redémarre |
+| [`nuit.py`](./nuit.py) | Lance les sauvegardes à 3 h et envoie le résumé à 8 h |
+| [`sauvegarde.py`](./sauvegarde.py) | Service séparé qui écrit et gère les versions |
+| [`internet.py`](./internet.py) | Mesure la connexion, les coupures et le débit |
+| [`taches.py`](./taches.py) | Transmet les ordres aux agents et suit leur résultat |
+| [`agent.py`](./agent.py), [`agent.ps1`](./agent.ps1) | Agents Linux et Windows : envoient les mesures et exécutent les ordres autorisés |
+| [`install-serveur.sh`](./install-serveur.sh) | Installe le serveur comme service systemd |
+| [`install-agent.sh`](./install-agent.sh), [`install-agent.ps1`](./install-agent.ps1) | Installent l'agent sur Linux et sur Windows |
+| [`Demarrer-Windows.bat`](./Demarrer-Windows.bat) | Lance le serveur sur Windows, sans installation |
+| [`Installer-agent-Windows.bat`](./Installer-agent-Windows.bat) | Lance l'installation de l'agent Windows |
+| [`web/`](./web) | Page web en HTML, CSS et JavaScript sans framework, police [Rubik](https://fonts.google.com/specimen/Rubik) et logos, avec leurs licences |
+
+Le serveur et l'agent Linux n'utilisent que la **bibliothèque standard de Python** : aucun module à installer avec `pip`.
+
+---
 
 ## Dépannage
 
-- `journalctl -u ylab-monitor -f` : le serveur. `journalctl -u ylab-agent -f` : l'agent.
-- `python3 agent.py --print` : ce que l'agent arrive à lire.
-- « Mot de passe du switch refusé » : le serveur n'insiste pas, pour ne pas verrouiller le switch. Lance `sudo ylab-setup`.
-- Refaire le test du pop-up avec un appareil connu : éteins-le, « Oublier » sur sa page, rallume-le.
+- `journalctl -u ylab-monitor -f` : le serveur. `journalctl -u ylab-agent -f` : l'agent. `journalctl -u ylab-sauvegarde -f` : les sauvegardes
+- `python3 agent.py --print` : ce que l'agent arrive à lire
+- « Mot de passe du switch refusé » : le serveur n'insiste pas, pour ne pas verrouiller le switch. Lancer `sudo ylab-setup`
+- Refaire le test de détection avec un appareil connu : l'éteindre, « Oublier » sur sa page, puis le rallumer
+
+**Désinstaller un agent** — `sudo bash install-agent.sh --remove` sous Linux, `.\install-agent.ps1 -Remove` sous Windows en administrateur.
+
+---
 
 ## Sécurité
 
-Le dashboard est en http, pour ton réseau local et Tailscale. Ne le publie pas avec Cloudflare.
-Le mot de passe du switch est dans `/var/lib/ylab-monitor/config.json`, lisible seulement par le service.
-Le serveur ne fait que lire le switch, il ne change aucun réglage.
-L'agent n'accepte qu'une liste fixe d'ordres : éteindre, redémarrer, relancer un service autorisé, gérer un conteneur Incus, chercher ou installer les mises à jour, et sauvegarder. Il faut être connecté au dashboard pour les donner.
+Les mesures de protection sont dans le [README principal](../../README.md#sécurité). À retenir pour l'utilisation :
 
-Désinstaller un agent : `sudo bash install-agent.sh --remove` sous Linux, `.\install-agent.ps1 -Remove` sous Windows en administrateur.
+- Le tableau de bord est en HTTP, pour le réseau local et Tailscale : ne pas le publier avec Cloudflare
+- Les mots de passe et les jetons sont dans `/var/lib/ylab-monitor/config.json`, lisible seulement par le service
+- L'agent accepte seulement ces ordres : éteindre, redémarrer, relancer un service autorisé, gérer un conteneur Incus, chercher ou installer les mises à jour, et sauvegarder
+
+---
 
 ## Logos
 
