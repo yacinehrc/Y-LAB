@@ -439,7 +439,7 @@ Une fois le modèle chargé, l'IA écrit à environ **67 tokens par seconde**. L
 
 **Y-LAB Monitor** est mon propre tableau de bord de supervision. Il montre en direct ce qui est branché sur le switch, l'état de chaque machine et de chaque service, et la consommation électrique estimée. Il sauvegarde mes données chaque nuit, répond à mes questions avec l'IA locale et me prévient sur Discord en cas de panne. Je peux le consulter depuis le navigateur du PC Gamer & IA et sur mon Stream Deck.
 
-![Y-LAB Monitor dans le navigateur](./Images/05-monitor-web.png)
+<img width="1903" height="956" alt="image" src="https://github.com/user-attachments/assets/bf015ab3-6dcb-4062-961d-c85ea7c5bae5" />
 
 ### L'idée
 
