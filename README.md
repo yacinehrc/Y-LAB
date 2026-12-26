@@ -171,7 +171,7 @@ Ces chiffres décrivent le homelab complet. Ce sont des estimations, à affiner 
 | --- | --- |
 | [**Cockpit**](https://cockpit-project.org/) | Administration du HP EliteDesk 800 G3 Mini depuis le navigateur |
 | [**Incus**](https://linuxcontainers.org/incus/) | Conteneurs et machines virtuelles, pour isoler les projets |
-| [**Dev Studio**]([https://dev-studio.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
+| [**Dev Studio**](https://dev-studio.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
 | [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
 | [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, accès à tous les services et alertes Discord |
