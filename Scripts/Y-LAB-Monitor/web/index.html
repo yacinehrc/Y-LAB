@@ -10,7 +10,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--act);outline-offset:2px}
-.wrap{max-width:1240px;margin:0 auto;padding:22px 20px 70px}header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.wrap{container:wrap/inline-size;width:100%;max-width:1240px;margin:0 auto;padding:22px 20px 70px}header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
 h1{font-size:25px;font-weight:700;margin:0;letter-spacing:-.01em}h2{font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0;font-weight:650;letter-spacing:-.015em;overflow-wrap:anywhere}h3{font-size:18px;margin:0 0 14px;font-weight:600}
 .soft{color:var(--soft)}.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.88em}.live{margin-left:auto;color:var(--soft);font-size:14px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex:none;background:var(--ok)}.dot.off{background:none;border:2px solid var(--soft)}.dot.bad{background:var(--bad)}
@@ -64,19 +64,51 @@ dialog form{padding:24px;border-top:8px solid var(--c)}dialog h2{font-size:26px;
 .mc{border-top:6px solid var(--c)}.mc .top{display:flex;gap:12px;align-items:center;margin-bottom:16px}.mc .top svg.i{width:32px;height:32px;color:var(--c)}.mc .top .link{font-size:20px;padding:0;text-align:left}.mc .top b{margin-left:auto;white-space:nowrap}.mc .m{margin-top:13px}.mc .m>div:first-child{display:flex;justify-content:space-between;gap:10px}.mc .m b{font-weight:600;font-variant-numeric:tabular-nums}
 .sec{font-size:22px;margin:28px 0 14px}.sum .bar{background:light-dark(#fff8,#ffffff24)}.sum .bar i{background:light-dark(#5a35b8,#d9c8ff)}.sum .bar i.warn{background:var(--warn)}.sum .bar i.bad{background:var(--bad)}
 .elec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:28px}.elec .big{font-size:52px;font-weight:650;line-height:1;letter-spacing:-.03em}.elec dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:18px 0}.elec dt{color:var(--soft)}.elec dd{margin:0;font-weight:600;text-align:right}
-.stack{display:flex;gap:2px;height:22px;border-radius:7px;overflow:hidden;margin-bottom:14px}.stack i{background:var(--c);min-width:3px}.key{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:9px}@media(max-width:820px){.elec{grid-template-columns:1fr}}
+.stack{display:flex;gap:2px;height:22px;border-radius:7px;overflow:hidden;margin-bottom:14px}.stack i{background:var(--c);min-width:3px}.key{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:9px}@container wrap (max-width:780px){.elec{grid-template-columns:1fr}}
 #pops{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:12px;width:min(400px,calc(100vw - 40px));z-index:9;max-height:calc(100vh - 40px);overflow:auto}
 .pop{background:var(--panel);border-top:8px solid var(--c);border-radius:20px;padding:20px;box-shadow:0 18px 60px #0009;animation:in .35s cubic-bezier(.2,.9,.3,1)}@keyframes in{from{transform:translateY(30px);opacity:0}}
 .pop h4{margin:0;font-size:21px;font-weight:650}.pop dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0 15px}.pop dt{color:var(--soft)}.pop dd{margin:0;overflow-wrap:anywhere}.pop form{display:flex;gap:8px}
 #login{max-width:350px;margin:18vh auto 0;padding:0 20px}#login form{display:grid;gap:12px}#login p{margin:0}[hidden]{display:none!important}
-@media(max-width:820px){#cab{display:none}.cards{grid-template-columns:1fr;margin-top:14px;gap:8px}.dc{border-top:0;border-left:7px solid var(--c);display:grid;grid-template-columns:30px 1fr;column-gap:14px;padding:12px 54px 12px 14px;align-items:center}.dc.no{border-width:2px}.dc svg.i{grid-row:1/3}.dc .n{margin:0}.dc .d,.dc .mini{grid-column:2}.pen{top:6px}.sw{grid-template-columns:1fr;gap:8px;padding:12px 14px 14px}.jacks{gap:6px}.wrap{padding:14px 14px 70px}.ev{grid-template-columns:92px 1fr}.badge{width:62px;height:62px;border-radius:17px}.badge svg.i{width:34px;height:34px}}
+@media(max-width:820px){.wrap{padding:14px 14px 70px}}
+@container wrap (max-width:780px){#cab{display:none}.cards{grid-template-columns:1fr;margin-top:14px;gap:8px}.dc{border-top:0;border-left:7px solid var(--c);display:grid;grid-template-columns:30px 1fr;column-gap:14px;padding:12px 54px 12px 14px;align-items:center}.dc.no{border-width:2px}.dc svg.i{grid-row:1/3}.dc .n{margin:0}.dc .d,.dc .mini{grid-column:2}.pen{top:6px}.sw{grid-template-columns:1fr;gap:8px;padding:12px 14px 14px}.jacks{gap:6px}.ev{grid-template-columns:92px 1fr}.badge{width:62px;height:62px;border-radius:17px}.badge svg.i{width:34px;height:34px}}
+#app{display:grid;grid-template-columns:252px minmax(0,1fr)}
+#side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;padding:22px 12px 14px;background:light-dark(#e4dced,#241e31)}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:0 10px;min-height:38px;margin-bottom:10px}.sh h2{font-size:18px;font-weight:600;letter-spacing:0}
+#svc{flex:1;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:3px;list-style:none}#svc li{position:relative}
+.sv{display:flex;align-items:center;gap:12px;padding:7px 46px 7px 8px;min-height:52px;border-radius:13px;color:inherit;text-decoration:none}.sv:hover,.sv:focus-visible{background:var(--panel)}
+.lg{position:relative;flex:none;width:36px;height:36px;border-radius:10px;background:#fff;display:grid;place-items:center;color:#2b2536;font-weight:650;font-size:17px}.lg img{width:26px;height:26px;object-fit:contain;display:block}
+.sv .lg::after{content:"";position:absolute;right:-4px;bottom:-4px;width:13px;height:13px;border-radius:50%;border:2.5px solid light-dark(#e4dced,#241e31);background:var(--soft)}.sv.up .lg::after{background:var(--ok)}.sv.down .lg::after{background:var(--bad)}.sv:hover .lg::after,.sv:focus-visible .lg::after{border-color:var(--panel)}
+.sv b{display:block;font-weight:500;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sv small{display:block;font-size:13px;line-height:1.3;color:var(--bad)}
+.se{position:absolute;right:5px;top:50%;translate:0 -50%;width:38px;height:38px;border:0;border-radius:10px;background:none;color:var(--soft);display:grid;place-items:center;opacity:.55}.se:hover{background:var(--raise);color:var(--ink)}#svc li:hover .se,.se:focus-visible{opacity:1}.se svg.i{width:18px;height:18px}
+.add{display:flex;align-items:center;gap:12px;width:100%;margin:4px 0 10px;padding:7px 11px;min-height:46px;border:0;border-radius:13px;background:none;color:var(--soft);text-align:left}.add:hover{background:var(--panel);color:var(--ink)}
+.ask{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--act);color:var(--act-ink);font-weight:600}.ask:hover{filter:brightness(1.08)}
+.bell{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--panel);color:var(--soft)}.bell:hover{color:var(--ink)}.bell.bad{color:var(--bad)}.bell svg.i{width:20px;height:20px}.cks{display:grid;gap:2px}dialog .cks label{display:flex;gap:11px;align-items:center;min-height:38px;margin:0;font-weight:400}.cks input{width:19px;height:19px;flex:none;accent-color:var(--act)}
+.mb{display:none;width:44px;height:44px;border:0;border-radius:12px;background:var(--panel);place-items:center;flex:none}#veil{display:none}
+.lgs{display:flex;flex-wrap:wrap;gap:6px;max-height:164px;overflow-y:auto;padding:3px}.lgs button{padding:3px;border:2px solid transparent;border-radius:13px;background:var(--raise);display:grid;place-items:center;min-width:46px;min-height:46px;font-size:14px}.lgs button.tx{padding:3px 12px}.lgs button[aria-pressed=true]{border-color:var(--act)}
+#ia{position:fixed;z-index:8;right:0;top:0;width:min(420px,100vw);height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--panel);box-shadow:-18px 0 50px #0005}
+.ih{display:flex;align-items:center;gap:6px;padding:14px 12px 10px 20px}.ih h2{font-size:20px;margin-right:auto}.ib{width:42px;height:42px;border:0;border-radius:11px;background:none;color:var(--soft);display:grid;place-items:center}.ib:hover{background:var(--raise);color:var(--ink)}.ib svg.i{width:21px;height:21px}
+#ias{padding:0 20px 14px;font-size:14.5px;color:var(--soft);border-bottom:1px solid var(--line)}#ias select{font:inherit;color:var(--ink);background:var(--raise);border:0;border-radius:9px;padding:6px 8px;margin-top:8px;max-width:100%}
+#iam{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px;display:flex;flex-direction:column;gap:16px}
+.me{align-self:flex-end;max-width:86%;background:light-dark(#dccff5,#46356d);border-radius:16px 16px 5px 16px;padding:9px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{overflow-wrap:anywhere}.ai p{margin:0 0 10px}.ai ul,.ai ol{margin:0 0 10px;padding-left:22px}.ai li{margin:3px 0}.ai>div>:last-child{margin-bottom:0}.ai pre{font-size:13.5px;margin:0 0 10px}.ai :not(pre)>code{background:var(--raise);border-radius:5px;padding:1px 5px}.ai h4{margin:0 0 6px;font-size:16px;font-weight:600}
+.wait{color:var(--soft)}.wait .bar{margin-top:9px;--c:var(--act)}.wait .bar i{transition:width 1s linear}
+.act{border-radius:14px;background:var(--raise);padding:14px;margin-top:12px}.act b{font-weight:600}.act dl{margin:8px 0 0;font-size:14.5px}.act dt{color:var(--soft)}.act dd{margin:0 0 4px;overflow-wrap:anywhere}.act del{color:var(--soft)}.act .acts{margin-top:12px}.act .btn:not(.go){background:var(--panel)}.act a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.sug{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.sug button{text-align:left;border:0;border-radius:12px;background:var(--raise);padding:10px 14px;min-height:44px}.sug button:hover{filter:brightness(1.12)}
+#iaf{padding:12px 16px 16px;border-top:1px solid var(--line)}#iaf .in{display:flex;gap:8px;align-items:flex-end}#iaf textarea{font:inherit;color:inherit;flex:1;resize:none;min-height:46px;max-height:160px;background:var(--bg);border:2px solid var(--line);border-radius:13px;padding:9px 13px;field-sizing:content}#iaf textarea:focus{border-color:var(--act);outline:0}#iaf label{display:flex;gap:9px;align-items:center;font-size:14px;color:var(--soft);margin-top:10px}#iaf label input{width:17px;height:17px;accent-color:var(--act)}
+@media(min-width:1560px){body.ia #app{padding-right:420px}#ia{box-shadow:none;border-left:1px solid var(--line)}}@media(min-width:901px){body.ia #pops{right:440px}}
+@media(max-width:900px){#app{grid-template-columns:minmax(0,1fr)}#side{position:fixed;z-index:7;left:0;width:min(300px,86vw);visibility:hidden;translate:-100%;transition:translate .2s,visibility .2s}body.menu #side{visibility:visible;translate:0;box-shadow:18px 0 50px #0006}body.menu #veil{display:block;position:fixed;inset:0;z-index:6;background:#120d1b99;border:0}.mb{display:grid}header{gap:10px}h1{font-size:21px}.se{opacity:1}body.ia #pops{bottom:auto;top:14px}}
+@media(max-width:520px){.bell span{display:none}.bell{padding:0;width:44px;justify-content:center;flex:none}#live{font-size:0}#live .dot{margin:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <div id="login" hidden><h1 style="margin-bottom:16px">Y-LAB Monitor</h1><form><input type="password" aria-label="Mot de passe" placeholder="Mot de passe" autocomplete="current-password" required><button class="btn go">Se connecter</button><p class="bad-t" role="alert"></p></form></div>
-<div class="wrap" id="app" hidden>
-<header><h1>Y-LAB Monitor</h1><span class="live" id="live"></span></header>
+<div id="app" hidden>
+<aside id="side" aria-label="Services"><div class="sh"><h2>Mes services</h2></div><ul id="svc"></ul><button class="add" id="sadd"></button><button class="ask" data-ia aria-expanded="false"></button></aside>
+<div class="wrap"><header><button class="mb" id="mb" aria-label="Mes services" aria-expanded="false"></button><h1>Y-LAB Monitor</h1><span class="live" id="live"></span><button class="bell" id="bell"></button><button class="mb" data-ia aria-label="Demander à l’IA" aria-expanded="false"></button></header>
 <div id="warn"></div><section class="rack" id="rack" aria-label="Switch et appareils branchés"><svg id="cab" aria-hidden="true"></svg><div class="sw" id="sw"></div><div class="cards" id="cards"></div></section>
-<nav id="nav" aria-label="Appareils"></nav><main id="main"></main>
+<nav id="nav" aria-label="Appareils"></nav><main id="main"></main></div>
+<button id="veil" aria-label="Fermer le menu" tabindex="-1"></button>
+<aside id="ia" aria-label="IA locale" hidden><div class="ih"><h2>IA locale</h2><button class="ib" id="ianew" aria-label="Nouvelle discussion" title="Nouvelle discussion"></button><button class="ib" id="iax" aria-label="Fermer" title="Fermer"></button></div><div id="ias" role="status"></div><div id="iam"></div>
+<form id="iaf"><div class="in"><textarea id="iaq" rows="1" maxlength="4000" aria-label="Ta question" placeholder="Pose ta question"></textarea><button class="btn go" id="iago">Envoyer</button></div><label><input type="checkbox" id="iath">Réfléchir davantage (plus lent)</label></form></aside>
 </div><dialog id="ed" aria-labelledby="edt"></dialog><div id="pops" aria-live="assertive"></div>
 <script>
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -114,7 +146,7 @@ const wired=d=>d.wired||(d.port&&!isUp(d.port));
 const primary=()=>S.devices.filter(d=>d.machine||wired(d)).sort((a,b)=>(!!b.machine-!!a.machine)||a.first-b.first);
 const pm=p=>(S.portMeta||{})[p]||{};
 const pc=p=>`var(--p${(p-1)%5+1})`,col=d=>pc(wired(d)&&(d.port||d.lastPort)||1);
-const IC={mini:['Mini-PC','<rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M7 12h5M17 12h.01M6 17v2M18 17v2"/>'],tour:['PC tour','<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="14.5" r="3.2"/><path d="M9 6h6"/>'],portable:['Portable','<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19l-2-4h-15z"/>'],serveur:['Serveur','<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01M11 7.500h6M11 16.500h6"/>'],disque:['Stockage','<rect x="5" y="2.500" width="14" height="19" rx="2"/><circle cx="12" cy="10" r="4"/><path d="M12 10l3 6.500"/>'],box:['Box','<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.500h.01M11 16.500h.01M8 9.500a5.500 5.500 0 018 0M5.500 6.800a9.200 9.200 0 0113 0"/>'],tel:['Téléphone','<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>'],tv:['TV','<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/>'],autre:['Autre','<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/>'],switch:['Switch','<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2"/>'],pen:['','<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'],lab:['','<rect x="3.500" y="3.500" width="7" height="7" rx="2"/><rect x="13.500" y="3.500" width="7" height="7" rx="2"/><rect x="3.500" y="13.500" width="7" height="7" rx="2"/><rect x="13.500" y="13.500" width="7" height="7" rx="2"/>']};
+const IC={mini:['Mini-PC','<rect x="3" y="7" width="18" height="10" rx="2.5"/><path d="M7 12h5M17 12h.01M6 17v2M18 17v2"/>'],tour:['PC tour','<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="14.5" r="3.2"/><path d="M9 6h6"/>'],portable:['Portable','<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19l-2-4h-15z"/>'],serveur:['Serveur','<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.500h.01M7 16.500h.01M11 7.500h6M11 16.500h6"/>'],disque:['Stockage','<rect x="5" y="2.500" width="14" height="19" rx="2"/><circle cx="12" cy="10" r="4"/><path d="M12 10l3 6.500"/>'],box:['Box','<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.500h.01M11 16.500h.01M8 9.500a5.500 5.500 0 018 0M5.500 6.800a9.200 9.200 0 0113 0"/>'],tel:['Téléphone','<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>'],tv:['TV','<rect x="2.500" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/>'],autre:['Autre','<path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/>'],switch:['Switch','<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2"/>'],plus:['','<path d="M12 5v14M5 12h14"/>'],x:['','<path d="M6 6l12 12M18 6L6 18"/>'],bell:['','<path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15z"/><path d="M10 21h4"/>'],menu:['','<path d="M4 7h16M4 12h16M4 17h16"/>'],chat:['','<path d="M4 5.500h16v11H11l-4.500 3.500v-3.500H4z"/><path d="M8.500 11h.01M12 11h.01M15.500 11h.01"/>'],pen:['','<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>'],lab:['','<rect x="3.500" y="3.500" width="7" height="7" rx="2"/><rect x="13.500" y="3.500" width="7" height="7" rx="2"/><rect x="3.500" y="13.500" width="7" height="7" rx="2"/><rect x="13.500" y="13.500" width="7" height="7" rx="2"/>']};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${(IC[k]||IC.autre)[1]}</svg>`;
 const eur=v=>v.toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:v<10?2:0,minimumFractionDigits:v<10?2:0});
 const wt=w=>nf(w,w<10?1:0)+' W',kwh=w=>w<100?nf(w,w<10?1:0)+' Wh':nf(w/1000,w<1e4?2:1)+' kWh';
@@ -143,12 +175,12 @@ function render(){
  put($('#sw'),`<button class="id" data-go="switch"><b>${esc(sw?sw.model:'Switch')}</b><span>${esc(sw?.ip||S.switchIp)}<br>${sw?`${sw.ports.filter(p=>p.up).length} ports sur ${sw.ports.length}`:'Pas encore lu'}</span></button>`+(sw?`<div class="jacks">${sw.ports.map(p=>`<button class="jk" data-port="${p.port}" style="--c:${pc(p.port)}" aria-label="Port ${p.port}, ${esc(portWho(p))}. Modifier le nom" title="Modifier : ${esc(portWho(p))}"><small>${p.port}</small><span class="h"><i class="led ${p.up?(p.mbps>=1000?'g':'a'):''}"></i>${p.up?'<i class="pl"></i>':''}</span></button>`).join('')}</div>`:'<span>Les ports apparaîtront après la première lecture.</span>'));
  put($('#cards'),sw?sw.ports.map(p=>{const e=end(p),r=e.d&&mach(e.d)?.online?mach(e.d).report:null,hot=r&&Math.max(...r.temps.map(t=>t.c),0),rp=r&&100*r.mem.used/r.mem.total;
   return`<div class="slot" style="--c:${pc(p.port)}"><button class="dc ${e.free?'no':''} ${e.d&&e.d.mac===sel?'sel':''}" ${e.d?`data-go="${e.d.mac}"`:e.free||!p.uplink?`data-port="${p.port}"`:'data-go="switch"'}>${ic(e.i)}<span class="n">${esc(e.n)}</span><span class="d">${esc(e.s)}</span>${p.up&&e.on?(r?`<span class="mini"><span>CPU${bar(r.cpu.pct)}${nf(r.cpu.pct,0)} %</span><span>RAM${bar(rp)}${nf(rp,0)} %</span>${fsum(r)[1]?`<span>Disq.${bar(100*fsum(r)[0]/fsum(r)[1])}${nf(100*fsum(r)[0]/fsum(r)[1],0)} %</span>`:''}${hot?`<span>Temp${bar(hot)}${nf(hot,0)} °C</span>`:''}</span>`:`<span class="d">↓ ${kbps(p.to_kbps)}<br>↑ ${kbps(p.from_kbps)}</span>`):''}</button><button class="pen" data-port="${p.port}" aria-label="Modifier le nom, port ${p.port}">${ic('pen')}</button></div>`}).join(''):'');
- cables();
+ cables();side();bell();
  put($('#nav'),[['all','Vue d’ensemble','lab',1],['switch','Switch','switch',1],...primary().map(d=>[d.mac,d.label,icon(d),d.present])].map(([i,n,k,on])=>`<button data-go="${i}" class="${on?'':'away'}" aria-current="${sel===i}" ${on?'':'title="Hors ligne"'}>${ic(k)}<span>${esc(n)}</span></button>`).join(''));
  if(sel!=='all'&&sel!=='switch'&&!cur){sel='all';histKey=''}
  (sel==='all'?viewAll:sel==='switch'?viewSwitch:viewDev)(cur);pops()}
 let cabKey='';
-function cables(){const R=$('#rack').getBoundingClientRect(),sw=S.switch,svg=$('#cab');if(!sw||innerWidth<=820){svg.innerHTML='';cabKey='';return}
+function cables(){const R=$('#rack').getBoundingClientRect(),sw=S.switch,svg=$('#cab');if(!sw||R.width<=780){svg.innerHTML='';cabKey='';return}
  const J=[...document.querySelectorAll('.jk .h')],K=[...document.querySelectorAll('.dc')];
  const sp=p=>{const v=Math.max(p.to_kbps,p.from_kbps);return p.up&&v>1?Math.max(2,14-3*Math.log10(v)).toFixed(0):0};
  const k=Math.round(R.width)+'|'+sw.ports.map(p=>+p.up+':'+sp(p)).join();if(k===cabKey)return;cabKey=k;
@@ -259,6 +291,104 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(x.range){range=+x.range;histKey='';document.querySelectorAll('[data-range]').forEach(q=>q.setAttribute('aria-pressed',q===b));render()}
  else if(x.del){if(!b._ok){b._ok=1;b.textContent='Confirmer : tout effacer';setTimeout(()=>{b._ok=0;b.textContent='Oublier'},4000)}else{await api('/api/forget',{mac:x.del});go('all')}}});
 document.addEventListener('change',e=>{if(e.target.id==='nu')api('/api/settings',{notifyUplink:e.target.checked})});
-let rz;addEventListener('resize',()=>{S&&cables();clearTimeout(rz);rz=setTimeout(()=>{histKey='';S&&render()},300)});
+let rz,rw=0;new ResizeObserver(([e])=>{const w=Math.round(e.contentRect.width);if(!w||w===rw)return;rw=w;S&&cables();clearTimeout(rz);rz=setTimeout(()=>{histKey='';S&&render()},300)}).observe($('.wrap'));
+
+// ---------- Barre des services
+// Une adresse du serveur suit celle utilisée pour ouvrir le dashboard : les liens marchent à la maison comme par Tailscale.
+const svUrl=s=>{try{const u=new URL(s.url),h=location.hostname;if(S.ownIps.includes(u.hostname)&&location.protocol==='http:'&&!/^(localhost|127\.|\[::1)/.test(h))u.hostname=h;return u.href}catch{return s.url}};
+const logoSrc=l=>'/logo/'+(l[0]==='/'?'x'+l:l);
+const logo=(l,n)=>`<span class="lg" aria-hidden="true">${l?`<img src="${esc(logoSrc(l))}" alt="">`:esc((n||'?')[0].toUpperCase())}</span>`;
+function side(){put($('#svc'),S.services.map(s=>`<li><a class="sv ${s.up===true?'up':s.up===false?'down':''}" id="s${s.id}" href="${esc(svUrl(s))}" target="_blank" rel="noopener noreferrer" title="${esc(s.up?'Répond':s.up===false?s.why:'Vérification en cours')}, ${esc(s.url)}">${logo(s.logo,s.name)}<span><b>${esc(s.name)}</b>${s.up===false?`<small>Ne répond pas</small>`:''}</span></a><button class="se" id="e${s.id}" data-sv="${s.id}" aria-label="Modifier ${esc(s.name)}">${ic('pen')}</button></li>`).join('')||'<li class="soft" style="padding:8px 10px">Aucun service. Ajoute le premier ci-dessous.</li>')}
+$('#sadd').innerHTML=ic('plus')+'Ajouter un service';$('#side .ask').innerHTML=ic('chat')+'Demander à l’IA';$('header [data-ia]').innerHTML=ic('chat');$('#mb').innerHTML=ic('menu');$('#ianew').innerHTML=ic('plus');$('#iax').innerHTML=ic('x');
+function menu(on){document.body.classList.toggle('menu',on);$('#mb').setAttribute('aria-expanded',on);if(on)$('#svc a')?.focus()}
+$('#mb').onclick=()=>menu(!document.body.classList.contains('menu'));$('#veil').onclick=()=>menu(false);
+$('#svc').onclick=e=>{const b=e.target.closest('[data-sv]');if(b)editSv(S.services.find(s=>s.id===b.dataset.sv));else if(e.target.closest('a'))menu(false)};
+$('#sadd').onclick=()=>editSv(null);
+function editSv(s){const b=$('#ed'),i=s?S.services.indexOf(s):-1;let pick=s?s.logo:'',image=null;b.style.setProperty('--c','var(--act)');
+ const own=()=>{let h='';try{h=new URL(/:\/\//.test($('#su').value)?$('#su').value:'http://'+$('#su').value).hostname}catch{}$('#sh').textContent=S.ownIps.includes(h)?'C’est l’adresse de ton serveur : le lien marchera chez toi comme par Tailscale.':'Avec le port, par exemple http://192.168.1.16:3000'};
+ const grid=()=>{$('#sl').innerHTML=`<button type="button" class="tx" data-l="" aria-pressed="${!pick&&!image}">Automatique</button><button type="button" class="tx" data-f>Importer</button>`+(image?`<button type="button" aria-pressed="true" aria-label="Image importée"><span class="lg"><img src="${image}" alt=""></span></button>`:'')+[...new Set([pick,...S.logos])].filter(Boolean).map(l=>`<button type="button" data-l="${esc(l)}" aria-pressed="${!image&&pick===l}" title="${esc(l[0]==='/'?'Logo actuel':l)}" aria-label="${esc(l[0]==='/'?'Logo actuel':l)}">${logo(l)}</button>`).join('')};
+ b.innerHTML=`<form><h2 id="edt">${s?'Modifier '+esc(s.name):'Ajouter un service'}</h2><p></p><div class="dv"><label for="sn">Nom</label><input type="text" id="sn" maxlength="40" value="${esc(s?.name)}" autocomplete="off" required></div><div class="dv"><label for="su">Adresse</label><input type="text" inputmode="url" id="su" maxlength="500" value="${esc(s?.url)}" autocomplete="off" spellcheck="false" required><p class="f" id="sh"></p></div><div class="dv"><label>Logo</label><div class="lgs" id="sl" role="group" aria-label="Logo"></div><p class="f">Automatique : choisi d’après le nom, sinon récupéré sur le site.</p><input type="file" id="sf" accept="image/*" hidden></div>${s&&S.services.length>1?`<div class="dv"><label>Place dans la liste</label><div class="acts"><button type="button" class="btn" data-mv="-1" ${i?'':'disabled'}>Monter</button><button type="button" class="btn" data-mv="1" ${i<S.services.length-1?'':'disabled'}>Descendre</button></div></div>`:''}<div class="acts foot"><button class="btn go">Enregistrer</button><button type="button" class="btn" data-x>Annuler</button>${s?'<button type="button" class="btn del" data-rm>Supprimer</button>':''}</div></form>`;
+ b.querySelector('form>p').remove();b.querySelector('h2').style.marginBottom='18px';grid();own();$('#su').oninput=own;
+ const post=async(u,d)=>{const q=await api(u,d);if(!q.ok)alertSv((await q.json()).error);return q.ok},alertSv=t=>{let p=b.querySelector('.er');if(!p){p=document.createElement('p');p.className='er bad-t';p.setAttribute('role','alert');b.querySelector('.foot').before(p)}p.textContent=t[0].toUpperCase()+t.slice(1)};
+ b.querySelector('form').onsubmit=async e=>{e.preventDefault();if(await post('/api/service',{...(s?{id:s.id}:{}),name:$('#sn').value,url:$('#su').value,...(image?{image}:{logo:pick})}))b.close()};
+ $('#sf').onchange=()=>{const f=$('#sf').files[0];if(!f)return;const im=new Image,u=URL.createObjectURL(f);im.onload=()=>{const w=im.naturalWidth||160,h=im.naturalHeight||160,k=Math.min(1,160/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,w*k);c.height=Math.max(1,h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);image=c.toDataURL('image/png');URL.revokeObjectURL(u);grid()};im.onerror=()=>alertSv('cette image n’est pas lisible');im.src=u};
+ b.onclick=async e=>{const q=e.target.closest('button');if(e.target===b||q?.hasAttribute('data-x'))return b.close();if(!q)return;const x=q.dataset;
+  if(x.l!==undefined){pick=x.l;image=null;const t=$('#sl').scrollTop;grid();$('#sl').scrollTop=t;$(`#sl [data-l="${CSS.escape(x.l)}"]`)?.focus()}
+  else if(x.f!==undefined)$('#sf').click();
+  else if(x.mv){const l=S.services.map(v=>v.id),n=l.indexOf(s.id),m=n+ +x.mv;if(m<0||m>=l.length)return;[l[n],l[m]]=[l[m],l[n]];if(await post('/api/services/order',{ids:l})){S.services.sort((a,c)=>l.indexOf(a.id)-l.indexOf(c.id));side();b.querySelector('[data-mv="-1"]').disabled=!m;b.querySelector('[data-mv="1"]').disabled=m===l.length-1}}
+  else if(x.rm!==undefined){if(!q._ok){q._ok=1;q.textContent='Confirmer la suppression';setTimeout(()=>{q._ok=0;q.textContent='Supprimer'},4000)}else if(await post('/api/service',{id:s.id,remove:true}))b.close()}};
+ b.showModal();$('#sn').focus();if(s)$('#sn').select()}
+
+// ---------- Alertes Discord
+function bell(){const a=S.alerts,b=$('#bell'),t=a.error?'Alertes en échec':a.on?'Alertes actives':'Activer les alertes';b.className='bell'+(a.error?' bad':'');b.setAttribute('aria-label',t);put(b,ic('bell')+`<span>${t}</span>`)}
+$('#bell').onclick=()=>{const a=S.alerts,b=$('#ed');b.style.setProperty('--c','var(--act)');
+ const ck=(n,v,t,on)=>`<label><input type="checkbox" data-${n}="${esc(v)}" ${on?'checked':''}>${esc(t)}</label>`;
+ b.innerHTML=`<form><h2 id="edt">Alertes Discord</h2><p>Un message quand quelque chose tombe en panne, un autre quand c’est réparé.</p>${a.error?`<p class="bad-t">${esc(a.error)}.</p>`:''}<div class="dv"><label for="dh">Lien du webhook</label><input type="password" id="dh" autocomplete="off" spellcheck="false" placeholder="${a.on?'Déjà enregistré, colle un lien pour le remplacer':'https://discord.com/api/webhooks/…'}"><p class="f">Dans Discord : Modifier le salon, Intégrations, Webhooks, Nouveau webhook, Copier l’URL. Garde ce lien pour toi.</p></div>
+ <div class="dv"><label>M’alerter quand</label><div class="cks">${Object.entries(a.labels).map(([k,t])=>ck('k',k,t,a.kinds.includes(k))).join('')}</div></div>${a.machines.length?`<div class="dv"><label>Machines toujours allumées</label><div class="cks">${a.machines.map(m=>ck('m',m.id,m.name,m.on)).join('')}</div><p class="f">Ne coche pas une machine qui s’éteint normalement, comme le PC de l’IA.</p></div>`:''}<p class="er" role="alert" hidden></p><div class="acts"><button class="btn go">Enregistrer</button><button type="button" class="btn" data-t>Envoyer un test</button><button type="button" class="btn" data-x>Annuler</button>${a.on?'<button type="button" class="btn del" data-rm>Désactiver</button>':''}</div></form>`;
+ const say=(t,bad)=>{const p=b.querySelector('.er');p.hidden=false;p.className='er '+(bad?'bad-t':'');p.textContent=t[0].toUpperCase()+t.slice(1)},post=async(u,d)=>{const r=await api(u,d);if(!r.ok)say((await r.json()).error,1);return r.ok};
+ const save=()=>{const h=$('#dh').value.trim();if(!h&&!S.alerts.on){say('colle d’abord le lien du webhook',1);$('#dh').focus();return false}return post('/api/alerts',{hook:h,kinds:[...b.querySelectorAll('[data-k]:checked')].map(i=>i.dataset.k),machines:Object.fromEntries([...b.querySelectorAll('[data-m]')].map(i=>[i.dataset.m,i.checked]))})};
+ b.querySelector('form').onsubmit=async e=>{e.preventDefault();if(await save())b.close()};
+ b.onclick=async e=>{const q=e.target.closest('button');if(e.target===b||q?.hasAttribute('data-x'))return b.close();if(!q)return;
+  if(q.hasAttribute('data-t')){q.disabled=true;say('Envoi…');if(await save()&&await post('/api/alerts/test',{}))say('Message envoyé. Regarde ton salon Discord.');q.disabled=false}
+  else if(q.hasAttribute('data-rm')&&await post('/api/alerts',{remove:true}))b.close()};
+ b.showModal();$('#dh').focus()};
+
+// ---------- IA locale
+const store={get:k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let talk=store.get('ia')||[],iaInfo=null,busy=null,model=store.get('iamodel');
+talk.forEach(m=>delete m.step);
+const SUG=['Est-ce que tous mes services marchent ?','Est-ce que mes processeurs chauffent trop ?','Fais-moi un résumé du homelab'];
+function md(t){const code=[],inl=x=>esc(x).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');let out='',list='';
+ const end=()=>{if(list){out+=`</${list}>`;list=''}},para=[],flush=()=>{if(para.length){out+='<p>'+para.map(inl).join('<br>')+'</p>';para.length=0}};
+ t=t.replace(/```[^\n`]*\n([\s\S]*?)(?:```|$)/g,(_,c)=>'\n\u0001'+(code.push(c)-1)+'\n');
+ for(const l of t.split('\n')){let m;if(m=l.match(/^\u0001(\d+)$/)){flush();end();out+=`<pre class="mono">${esc(code[m[1]].replace(/\n$/,''))}</pre>`}
+  else if(m=l.match(/^\s*(?:([-*•])|\d+[.)])\s+(.*)/)){flush();const k=m[1]?'ul':'ol';if(list!==k){end();out+=`<${k}>`;list=k}out+=`<li>${inl(m[2])}</li>`}
+  else if(m=l.match(/^#{1,6}\s+(.*)/)){flush();end();out+=`<h4>${inl(m[1])}</h4>`}
+  else if(!l.trim()){flush();if(list)end()}else{end();para.push(l)}}
+ flush();end();return out}
+const actCard=(a,i,j)=>{const s=a.kind==='open'&&S?.services.find(x=>x.id===a.service);return`<div class="act"><b>${esc(a.title)}</b>${a.rows?.length?`<dl>${a.rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${r[1]?`<del>${esc(r[1])}</del> → `:''}${esc(r[2])}</dd>`).join('')}</dl>`:''}${a.st?`<div class="soft" style="margin-top:8px">${esc(a.st)}</div>`:a.kind==='open'?(s?`<div class="acts"><a class="btn go" href="${esc(svUrl(s))}" target="_blank" rel="noopener noreferrer">Ouvrir</a></div>`:'<div class="soft">Ce service n’existe plus.</div>'):`<div class="acts"><button class="btn go" data-ok="${i}-${j}">Confirmer</button><button class="btn" data-no="${i}-${j}">Ignorer</button></div>`}</div>`};
+const STEP={wake:['J’allume le PC',62],load:['Le PC est allumé, je charge le modèle',57],answer:['Je lis l’état du homelab',0],think:['Je réfléchis',0]};
+const waiting=p=>{const[t,n]=STEP[p.k]||STEP.answer,k=p.k==='load'&&p.woke?p.s-p.woke:p.s;return`<div class="wait">${t}…${p.s>2&&n?' '+dur(p.s):''}${p.k==='wake'||p.woke?`<div class="bar"><i style="width:${Math.min(96,p.k==='wake'?48*Math.min(1,p.s/n):48+48*Math.min(1,k/n))}%"></i></div>`:''}</div>`};
+function drawIa(stick){const box=$('#iam'),low=stick||box.scrollHeight-box.scrollTop-box.clientHeight<60;
+ if(!talk.length)box.innerHTML=`<div class="sug"><p class="soft" style="margin:0 0 6px">Elle voit l’état de tes services, de tes machines et du switch. Elle peut aussi ajouter un service ou renommer un appareil, et tu confirmes à chaque fois.</p>${SUG.map(x=>`<button data-q>${x}</button>`).join('')}</div>`;
+ else{while(box.children.length>talk.length||box.firstElementChild?.className==='sug')box.lastElementChild.remove();
+  talk.forEach((m,i)=>{let el=box.children[i];if(!el){el=document.createElement('div');el.className=m.role==='user'?'me':'ai';box.append(el)}
+   if(m.role==='user'){if(el.textContent!==m.content)el.textContent=m.content}
+   else put(el,(m.content?`<div>${md(m.content)}</div>`:'')+(m.step&&!m.content?waiting(m.step):'')+(m.acts||[]).map((a,j)=>actCard(a,i,j)).join('')+(m.err?`<p class="bad-t" role="alert" style="margin-top:8px">${esc(m.err)}</p>`:'')+(m.stop?'<p class="soft">Arrêté.</p>':''))})}
+ if(low)box.scrollTop=box.scrollHeight;$('#iago').textContent=busy?'Arrêter':'Envoyer'}
+function iaState(){const d=iaInfo,T={pret:'Le PC est allumé et le modèle est prêt.',allume:'Le PC est allumé. Le chargement du modèle prend environ une minute.',reveil:'Le PC s’allume.',eteint:'Le PC est éteint. Ta première question l’allumera, compte environ 2 min 30.'};
+ put($('#ias'),!d?'Je regarde si le PC est allumé…':d.state==='erreur'?`<span class="bad-t">${esc(d.error)}</span>`:`<span class="dot ${d.state==='eteint'?'off':''}"></span>${T[d.state]}${d.models.length>1?`<br><select id="iamo" aria-label="Modèle">${d.models.map(m=>`<option ${m===(model||d.model)?'selected':''}>${esc(m)}</option>`).join('')}</select>`:''}`)}
+async function iaRefresh(){if($('#ia').hidden||busy)return;try{iaInfo=await(await api('/api/ia')).json();if(model&&iaInfo.models&&!iaInfo.models.includes(model))model=null}catch{}iaState()}
+setInterval(()=>{if(!document.hidden)iaRefresh()},30000);
+function ia(on){const p=$('#ia');p.hidden=!on;document.body.classList.toggle('ia',on);document.querySelectorAll('[data-ia]').forEach(b=>b.setAttribute('aria-expanded',on));if(on){menu(false);iaState();drawIa(true);iaRefresh();$('#iaq').focus()}else[...document.querySelectorAll('[data-ia]')].find(b=>b.offsetParent)?.focus()}
+document.querySelectorAll('[data-ia]').forEach(b=>b.onclick=()=>ia($('#ia').hidden));$('#iax').onclick=()=>ia(false);
+$('#ianew').onclick=()=>{busy?.abort();busy=null;talk=[];store.set('ia',talk);drawIa(true);$('#iaq').focus()};
+$('#ias').onchange=e=>{model=e.target.value;store.set('iamodel',model)};
+addEventListener('keydown',e=>{if(e.key!=='Escape'||$('#ed').open)return;if(document.body.classList.contains('menu')){menu(false);$('#mb').focus()}else if(!$('#ia').hidden)ia(false)});
+$('#iaq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)send()}};
+$('#iaf').onsubmit=e=>{e.preventDefault();busy?busy.abort():send()};
+async function send(q){q=(q||$('#iaq').value).trim();if(!q||busy)return;$('#iaq').value='';
+ // Ce qui est arrivé aux dernières actions proposées, pour que l'IA suive.
+ const last=talk[talk.length-1],did=(last?.acts||[]).filter(a=>a.kind!=='open').map(a=>`${a.title} : ${a.st||'pas encore confirmé'}`).join(' ; ');
+ const hist=talk.map(m=>({role:m.role,content:m.content||(m.acts?'Je te propose : '+m.acts.map(a=>a.title).join(', '):'')})).filter(m=>m.content);
+ const me={role:'assistant',content:'',step:{k:'answer',s:0}};talk.push({role:'user',content:q},me);const mine=talk,ctl=busy=new AbortController;drawIa(true);
+ let raf=0;const draw=()=>{raf||(raf=requestAnimationFrame(()=>{raf=0;if(mine===talk)drawIa()}))};
+ try{const r=await fetch('/api/ia/chat',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[...hist,{role:'user',content:(did?`(Suite de tes propositions : ${did})\n`:'')+q}],model:model||iaInfo?.model,think:$('#iath').checked})});
+  if(r.status===401)return showLogin();if(!r.ok)throw 0;
+  const rd=r.body.getReader(),dec=new TextDecoder;let buf='',ok=false;
+  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});const L=buf.split('\n');buf=L.pop();
+   for(const l of L){const d=JSON.parse(l);
+    if(d.t==='step'){if(iaInfo?.models){iaInfo.state={wake:'reveil',load:'allume',answer:'pret'}[d.step];iaState()}me.step={k:d.step,s:d.s,woke:d.step==='load'?me.step.woke||(me.step.k==='wake'?d.s:0):0}}
+    else if(d.t==='beat'&&d.think)me.step={k:'think',s:0};
+    else if(d.t==='text')me.content+=d.v;
+    else if(d.t==='action'){const{t,...a}=d;(me.acts=me.acts||[]).push(a)}
+    else if(d.t==='error'){me.err=d.v;ok=true}else if(d.t==='end')ok=true;draw()}}
+  if(!ok)me.err='La réponse a été coupée. Réessaie.'}
+ catch(e){if(ctl.signal.aborted)me.stop=1;else me.err='Le dashboard ne répond pas. Réessaie.'}
+ finally{delete me.step;me.content=me.content.trim();if(busy===ctl)busy=null;if(mine===talk){store.set('ia',talk.slice(-30));drawIa()}iaRefresh()}}
+$('#iam').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-q'))return send(b.textContent);
+ const k=(b.dataset.ok||b.dataset.no||'').split('-');if(k.length<2)return;const a=talk[k[0]].acts[k[1]];
+ if(b.dataset.no)a.st='Ignoré';else{b.disabled=true;try{const r=await api(a.url,a.body);a.st=r.ok?'Fait':'Refusé : '+(await r.json()).error}catch{a.st='Échec, le dashboard ne répond pas'}}
+ store.set('ia',talk.slice(-30));drawIa();$('#iaq').focus()};
 start();
 </script></body></html>

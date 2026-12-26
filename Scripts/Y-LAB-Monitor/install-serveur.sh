@@ -4,9 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 apt-get install -y --no-install-recommends python3 iproute2 ieee-data curl
 id ylab >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ylab
+# Garde une copie de la version sans services ni IA, pour pouvoir revenir en arrière.
+if [ -f /opt/ylab-monitor/server.py ] && [ ! -f /opt/ylab-monitor/ia.py ] && [ ! -e /opt/ylab-monitor.avant ]; then
+  cp -a /opt/ylab-monitor /opt/ylab-monitor.avant
+fi
 mkdir -p /opt/ylab-monitor/web /var/lib/ylab-monitor
-cp server.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
-cp web/* /opt/ylab-monitor/web/
+cp server.py services.py ia.py alertes.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
+cp -r web/* /opt/ylab-monitor/web/
 [ -f /var/lib/ylab-monitor/config.json ] || YLAB_DATA=/var/lib/ylab-monitor python3 /opt/ylab-monitor/server.py setup
 chown -R ylab:ylab /var/lib/ylab-monitor
 chmod 700 /var/lib/ylab-monitor

@@ -3,6 +3,10 @@ import base64, getpass, hashlib, hmac, http.server, ipaddress, json, os, queue, 
 import socket, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
+from alertes import Alerts
+from ia import Assistant, Parti, Refus
+from services import Services
+
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("YLAB_DATA", HERE / "data"))
 CONFIG = DATA / "config.json"
@@ -281,6 +285,9 @@ class Monitor:
         self.sweeps, self.last_sweep = {}, 0
         self.deck_live = 0
         self.my_ip = lan_ip(cfg["switch"]["ip"]) or "localhost"
+        self.services = Services(self, DATA)
+        self.ia = Assistant(self, parts)
+        self.alerts = Alerts(self, parts, save_config)
 
     def kv(self, k, v=None):
         if v is None:
@@ -555,6 +562,7 @@ class Monitor:
                     "machines": {i: {"last": m["last"], "online": m["online"], "report": m["report"]}
                                  for i, m in self.machines.items()},
                     "notifyUplink": self.notify_uplink, "power": self.energy(),
+                    "services": self.services.public(), "alerts": self.alerts.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
                     "url": f"http://{self.my_ip}:{self.cfg['port']}", "token": self.cfg["token"]}
 
     def deck(self):
@@ -624,7 +632,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def reply(self, code, body=b"", ctype="application/json", headers=()):
+    def reply(self, code, body=b"", ctype="application/json", headers=(), cache="no-store"):
         if isinstance(body, (dict, list)):
             body = json.dumps(body).encode()
         self.send_response(code)
@@ -632,7 +640,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         for k, v in headers:
             self.send_header(k, v)
         self.end_headers()
@@ -685,6 +693,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply(200, self.mon.deck())
             if not self.session():
                 return self.reply(401, {"error": "connexion requise"})
+            if path.startswith("/logo/"):
+                got = self.mon.services.logo(path[6:])
+                if not got:
+                    return self.reply(404, {"error": "logo inconnu"})
+                return self.reply(200, got[0], got[1], [("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")],
+                                  cache="private, max-age=86400")
+            if path == "/api/ia":
+                return self.reply(200, self.mon.ia.info())
             if path == "/api/events":
                 return self.stream()
             if path == "/api/history":
@@ -707,6 +723,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         q = queue.Queue(2)
         self.mon.clients.add(q)
         self.mon.wake.set()
+        self.mon.services.wake.set()
         try:
             msg = json.dumps(self.mon.state()).encode()
             while True:
@@ -738,8 +755,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 path = "/api/device"
             if not deck and not self.session():
                 return self.reply(401, {"error": "connexion requise"})
+            if path == "/api/alerts/test":
+                mon.alerts.test()
+                mon.dirty.set()
+                return self.reply(200, {"ok": True})
+            if path == "/api/ia/chat":
+                return self.chat(d)
             with mon.lock:
-                if path == "/api/settings":
+                if path == "/api/service":
+                    if d.get("remove"):
+                        mon.services.remove(d.get("id"))
+                    else:
+                        mon.services.update(d)
+                elif path == "/api/alerts":
+                    mon.alerts.update(d)
+                elif path == "/api/services/order":
+                    mon.services.reorder([str(i) for i in d["ids"]])
+                elif path == "/api/settings":
                     if "notifyUplink" in d:
                         mon.notify_uplink = bool(d["notifyUplink"])
                         mon.kv("notify_uplink", "1" if mon.notify_uplink else "0")
@@ -791,6 +823,35 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             self.reply(400, {"error": str(e)})
 
+    def chat(self, d):
+        """Réponse de l'IA au fil de l'eau : une ligne JSON par morceau."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
+        def send(m):
+            try:
+                self.wfile.write(json.dumps(m).encode() + b"\n")
+                self.wfile.flush()
+            except OSError as e:
+                raise Parti from e
+        try:
+            try:
+                self.mon.ia.chat(d, send)
+            except (Refus, ValueError) as e:
+                send({"t": "error", "v": str(e)})
+            except Parti:
+                raise
+            except Exception as e:
+                print(f"erreur IA : {type(e).__name__} {e}", file=sys.stderr, flush=True)
+                send({"t": "error", "v": "Erreur du dashboard. Détail dans : journalctl -u ylab-monitor"})
+        except Parti:
+            pass
+
     def token_ok(self, which):
         return hmac.compare_digest((self.headers.get("X-Token") or "").encode(), self.mon.cfg[which].encode())
 
@@ -831,7 +892,7 @@ def main():
     if not cfg.get("ui_password"):
         sys.exit("Lance d'abord : python3 server.py setup")
     Handler.mon = mon = Monitor(cfg)
-    for f in (mon.poll_loop, mon.broadcast_loop):
+    for f in (mon.poll_loop, mon.broadcast_loop, mon.services.loop, mon.alerts.loop):
         threading.Thread(target=guard, args=(f,), daemon=True).start()
     print(f"Y-LAB Monitor : http://{lan_ip(cfg['switch']['ip']) or 'localhost'}:{cfg['port']}", flush=True)
     try:
