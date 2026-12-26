@@ -4,6 +4,7 @@ import socket, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.r
 from pathlib import Path
 
 from alertes import Alerts
+from allumage import Power
 from ia import Assistant, Parti, Refus
 from services import Services
 
@@ -287,6 +288,7 @@ class Monitor:
         self.my_ip = lan_ip(cfg["switch"]["ip"]) or "localhost"
         self.services = Services(self, DATA)
         self.ia = Assistant(self, parts)
+        self.pw = Power(self)
         self.alerts = Alerts(self, parts, save_config)
 
     def kv(self, k, v=None):
@@ -393,7 +395,8 @@ class Monitor:
                     up = {p["port"]: p for p in data["ports"] if p["up"]}
                     for mac, port in self.present.items():
                         if mac not in seen and port in up and not up[port]["uplink"] \
-                                and up[port]["mbps"] >= 100 and self.links_since.get(port, 0) < self.devices[mac]["last"]:
+                                and up[port]["mbps"] >= 100 and self.links_since.get(port, 0) < self.devices[mac]["last"] \
+                                and not self.asleep(mac):
                             seen[mac] = port
                     self.observe(seen, True)
                 elif not self.has_switch:
@@ -406,6 +409,11 @@ class Monitor:
             self.wake.clear()
 
     links_since = {}
+
+    def asleep(self, mac):
+        """Éteinte depuis le dashboard, et son agent s'est bien tu."""
+        mid = self.machine_of(mac)
+        return bool(mid) and self.pw.wanted(mid) and not self.machines[mid]["online"]
 
     def port_changes(self, ports):
         for p in ports:
@@ -423,7 +431,8 @@ class Monitor:
         for mid, m in self.machines.items():
             online = time.time() - m["last"] < IDLE * 3
             if m["online"] and not online:
-                self.event("down", f"{self.label(mid)} ne répond plus (éteint ou agent arrêté)", mid)
+                self.event("down", f"{self.label(mid)} " + ("est éteint" if self.pw.wanted(mid) else "ne répond plus (éteint ou agent arrêté)"), mid)
+                self.pw.gone(mid)
             m["online"] = online
 
     def power(self):
@@ -519,8 +528,9 @@ class Monitor:
                 self.db.execute("DELETE FROM samples WHERE ts<?", (now - HISTORY_DAYS * 86400,))
                 self.db.execute("DELETE FROM events WHERE ts<?", (now - 90 * 86400,))
                 self.db.commit()
+            order = self.pw.seen(mid, r)
         self.dirty.set()
-        return {"interval": self.interval()}
+        return {"interval": self.interval(), **({"command": order} if order else {})}
 
     def history(self, mid, seconds):
         seconds = min(max(seconds, 600), HISTORY_DAYS * 86400)
@@ -562,7 +572,7 @@ class Monitor:
                     "machines": {i: {"last": m["last"], "online": m["online"], "report": m["report"]}
                                  for i, m in self.machines.items()},
                     "notifyUplink": self.notify_uplink, "power": self.energy(),
-                    "services": self.services.public(), "alerts": self.alerts.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
+                    "services": self.services.public(), "alerts": self.alerts.public(), "pw": self.pw.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
                     "url": f"http://{self.my_ip}:{self.cfg['port']}", "token": self.cfg["token"]}
 
     def deck(self):
@@ -679,8 +689,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         try:
             if path in files:
                 return self.static(*files[path])
-            if path == "/favicon.ico":
-                return self.reply(204)
+            icons = {"/favicon.ico": "image/x-icon", "/favicon.svg": "image/svg+xml", "/icon-180.png": "image/png"}
+            if path in icons:
+                return self.static("web" + path, icons[path])
             if path == "/rubik.woff2":
                 return self.static("web/rubik.woff2", "font/woff2")
             if path == "/api/deck":
@@ -767,6 +778,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         mon.services.remove(d.get("id"))
                     else:
                         mon.services.update(d)
+                elif path == "/api/power":
+                    mon.pw.ask(norm_mac(d.get("mac", "")), d.get("action"))
                 elif path == "/api/alerts":
                     mon.alerts.update(d)
                 elif path == "/api/services/order":
@@ -800,6 +813,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         mon.devices.pop(mac, None)
                         mon.machines.pop(mac, None)
                         mon.present.pop(mac, None)
+                        mon.pw.forget(mac)
                         for t, c in (("devices", "mac"), ("machines", "id"), ("samples", "id")):
                             mon.db.execute(f"DELETE FROM {t} WHERE {c}=?", (mac,))
                     elif path == "/api/device" and dev:

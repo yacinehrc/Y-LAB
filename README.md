@@ -30,6 +30,7 @@
   - [Conception](#conception)
   - [Détection d'un nouvel appareil](#détection-dun-nouvel-appareil)
   - [Mes services](#mes-services)
+  - [Allumer et éteindre une machine](#allumer-et-éteindre-une-machine)
   - [Assistant IA](#assistant-ia)
   - [Alertes Discord](#alertes-discord)
   - [Affichage sur le Stream Deck](#affichage-sur-le-stream-deck)
@@ -381,6 +382,7 @@ flowchart LR
 | **Services** (`services.py`) | Garde la liste des services, trouve leur logo et vérifie qu'ils répondent |
 | **Assistant** (`ia.py`) | Pose les questions à l'IA locale à travers le relais, avec un relevé de l'état du homelab |
 | **Alertes** (`alertes.py`) | Détecte les pannes et envoie les messages sur Discord |
+| **Alimentation** (`allumage.py`) | Allume les machines par Wake-on-LAN, les éteint et les redémarre |
 | **Agents** (`agent.py`, `agent.ps1`) | Installés sur chaque machine, ils envoient processeur, mémoire, disques, températures et réseau |
 | **Page web** (`web/index.html`) | Affiche le switch, ses câbles et les machines, en HTML, CSS et JavaScript sans framework |
 | **Stream Deck** | Affiche un résumé sur la page Homelab de mon projet [StreamDeck Python](https://github.com/yacinehrc/StreamDeck_Python) |
@@ -420,6 +422,16 @@ Le port qui mène à la box Internet regroupe tous les appareils situés derriè
 La barre de gauche regroupe les accès à tous mes services. Une pastille verte indique que le service répond, une rouge qu'il ne répond pas, avec la raison au survol. Tout se modifie dans la page : nom, adresse, logo et ordre.
 
 Un service hébergé sur le serveur est ouvert avec l'adresse utilisée pour afficher le tableau de bord. Les liens fonctionnent donc chez moi comme par Tailscale.
+
+### Allumer et éteindre une machine
+
+Chaque machine a un bouton d'alimentation sur sa carte : vert si elle est allumée, gris si elle est éteinte.
+
+- **Allumer** — le serveur envoie le signal Wake-on-LAN pendant 3 minutes, ou jusqu'à ce que la machine réponde. Elle doit être branchée en Ethernet
+- **Éteindre ou redémarrer** — après une confirmation, l'agent de la machine reçoit l'ordre en réponse à sa mesure suivante. Aucun port n'est ouvert sur les machines
+- **Pas de fausse alerte** — une extinction demandée ici n'envoie rien sur Discord. Un redémarrage qui ne revient pas au bout de 7 minutes déclenche une alerte
+
+Le serveur du tableau de bord ne peut pas se rallumer lui-même.
 
 ### Assistant IA
 
@@ -482,6 +494,7 @@ Un wattmètre reste la référence : la valeur relevée peut être saisie à la 
 | [`services.py`](./Scripts/Y-LAB-Monitor/services.py) | Liste des services, logos et vérification |
 | [`ia.py`](./Scripts/Y-LAB-Monitor/ia.py) | Assistant relié à l'IA locale |
 | [`alertes.py`](./Scripts/Y-LAB-Monitor/alertes.py) | Alertes Discord |
+| [`allumage.py`](./Scripts/Y-LAB-Monitor/allumage.py) | Allumage, extinction et redémarrage des machines |
 | [`agent.py`](./Scripts/Y-LAB-Monitor/agent.py) | Agent Linux |
 | [`agent.ps1`](./Scripts/Y-LAB-Monitor/agent.ps1) | Agent Windows |
 | [`install-serveur.sh`](./Scripts/Y-LAB-Monitor/install-serveur.sh) | Installe le serveur comme service systemd |
@@ -536,6 +549,7 @@ journalctl -u ylab-monitor -f
 | **Switch en lecture seule** | Y-LAB Monitor se connecte et lit, il ne modifie aucun réglage |
 | **Tableau de bord protégé** | Mot de passe haché, blocage après 5 essais, jamais exposé sur Internet |
 | **Jetons séparés** | Les agents et le Stream Deck ont chacun leur jeton : celui du Stream Deck lit le résumé et nomme un appareil, rien de plus |
+| **Agent limité à deux ordres** | Éteindre et redémarrer, uniquement depuis le tableau de bord après connexion |
 | **Lien Discord protégé** | Il reste sur le serveur et n'est jamais renvoyé à la page web |
 | **IA sans pouvoir direct** | Elle propose une action, qui n'est exécutée qu'après une confirmation |
 | **Secrets hors du dépôt** | Mots de passe, jetons, lien Discord et base de données restent sur le serveur, exclus par `.gitignore` |
@@ -604,6 +618,7 @@ Y-LAB/
         ├── agent.ps1
         ├── agent.py
         ├── alertes.py
+        ├── allumage.py
         ├── ia.py
         ├── install-agent.ps1
         ├── install-agent.sh
@@ -611,6 +626,9 @@ Y-LAB/
         ├── server.py
         ├── services.py
         └── web/
+            ├── favicon.ico
+            ├── favicon.svg
+            ├── icon-180.png
             ├── index.html
             ├── logos/
             ├── rubik-LICENSE.txt

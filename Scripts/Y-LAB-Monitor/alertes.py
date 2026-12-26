@@ -49,6 +49,9 @@ class Alerts:
         v = self.cfg.get("machines", {}).get(mid)
         return self.mon.machines[mid]["report"].get("agent") == "linux" if v is None else v
 
+    def watched(self, mid):
+        return self.always_on(mid) and not self.mon.pw.wanted(mid)
+
     def public(self):
         """Le lien n'est jamais renvoyé à la page : il suffit à écrire dans le salon."""
         return {"on": bool(self.cfg.get("hook")), "error": self.error, "kinds": self.kinds(), "labels": KINDS,
@@ -126,7 +129,7 @@ class Alerts:
     def problems(self):
         """({clé: (titre, détail, titre une fois réparé)}, clés dont on ne sait rien pour l'instant)"""
         mon, now, bad, unknown = self.mon, time.time(), {}, set()
-        asleep = {m["report"].get("ip") for i, m in mon.machines.items() if not m["online"] and not self.always_on(i)}
+        asleep = {m["report"].get("ip") for i, m in mon.machines.items() if not m["online"] and not self.watched(i)}
         for s in mon.services.items:
             key, st = "service:" + s["id"], mon.services.status.get(s["id"])
             if st is None or (not st["up"] and urlsplit(s["url"]).hostname in asleep):
@@ -137,7 +140,7 @@ class Alerts:
             name = safe(mon.label(mid))
             if not m["online"]:
                 unknown |= {k for k in self.open if k.startswith((f"temp:{mid}:", f"disk:{mid}:"))}
-                if self.always_on(mid):
+                if self.watched(mid):
                     bad["machine:" + mid] = (f"{name} ne répond plus", "La machine est éteinte, débranchée, ou son agent est arrêté.", f"{name} est de retour")
                 continue
             for part, c, _, hi, crit in self.parts(m["report"]):
@@ -188,7 +191,7 @@ class Alerts:
                 a, kind = self.open[k], k.split(":")[0]
                 gone = not on or kind not in kinds or (kind == "service" and k not in alive) \
                     or (kind in ("machine", "temp", "disk") and k[len(kind) + 1:][:17] not in self.mon.machines) \
-                    or (kind == "machine" and not self.always_on(k[8:25]))
+                    or (kind == "machine" and not self.watched(k[8:25]))
                 if gone or (not a["sent"] and k not in unknown):
                     del self.open[k]              # supprimé, décoché, ou panne trop brève pour déranger
                 elif k not in unknown:

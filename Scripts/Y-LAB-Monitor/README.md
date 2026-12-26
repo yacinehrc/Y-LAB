@@ -76,6 +76,36 @@ Autre modèle ou autre adresse de relais : ajoute dans `/var/lib/ylab-monitor/co
 - Si le serveur lui-même s'éteint, il ne peut pas prévenir. Il envoie un message à son retour, avec la durée de l'arrêt.
 - Le lien permet d'écrire dans le salon. Il reste dans `config.json`, ne le publie pas.
 
+## Allumer et éteindre une machine
+
+Chaque machine a un bouton d'alimentation sur sa carte : vert si elle est allumée, gris si elle est éteinte.
+
+- **Allumer** : le serveur envoie le signal Wake-on-LAN pendant 3 minutes, ou jusqu'à ce que la machine réponde. Elle doit être branchée en Ethernet.
+- **Éteindre ou redémarrer** : une fenêtre demande confirmation, puis l'agent de la machine reçoit l'ordre. Windows laisse 15 secondes, et `shutdown /a` annule.
+- L'agent doit être à jour. Sinon, le bouton affiche la commande à relancer.
+- Une extinction demandée ici n'envoie pas d'alerte Discord. Un redémarrage qui ne revient pas au bout de 7 minutes en envoie une.
+- Le serveur du dashboard ne peut pas se rallumer lui-même.
+- Un PC allumé avec ce bouton reste allumé : le gardien n'éteint que les démarrages demandés par le relais IA.
+
+Pour rallumer un Linux à distance, active Wake-on-LAN dans son BIOS, puis sur la machine (remplace `eno1` par sa carte) :
+
+```bash
+sudo apt install ethtool
+sudo ethtool -s eno1 wol g
+sudo tee /etc/systemd/system/wol.service >/dev/null <<'FIN'
+[Unit]
+Description=Wake-on-LAN
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ethtool -s eno1 wol g
+[Install]
+WantedBy=multi-user.target
+FIN
+sudo systemctl enable --now wol
+```
+
 ## Donner un nom à un appareil
 
 Clique sur un port du switch, ou sur le crayon d'une carte : tu changes le nom et l'icône.
@@ -135,6 +165,7 @@ Pour garder noms et historique, arrête `ylab-monitor` des deux côtés et copie
 Le dashboard est en http, pour ton réseau local et Tailscale. Ne le publie pas avec Cloudflare.
 Le mot de passe du switch est dans `/var/lib/ylab-monitor/config.json`, lisible seulement par le service.
 Le serveur ne fait que lire le switch, il ne change aucun réglage.
+L'agent n'accepte que deux ordres du dashboard : éteindre et redémarrer. Il faut être connecté au dashboard pour les donner.
 
 Désinstaller un agent : `sudo bash install-agent.sh --remove` sous Linux, `.\install-agent.ps1 -Remove` sous Windows en administrateur.
 

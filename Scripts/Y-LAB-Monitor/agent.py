@@ -71,6 +71,11 @@ def net():
                                        "rx": int(rd(st + "rx_bytes") or 0), "tx": int(rd(st + "tx_bytes") or 0)}
 
 
+def wol(card):
+    """La carte réseau est-elle réglée pour rallumer la machine ? None si on ne sait pas."""
+    return {"enabled": True, "disabled": False}.get(rd(f"/sys/class/net/{card}/device/power/wakeup"))
+
+
 def cpu_ticks():
     out = []
     for line in rd("/proc/stat").splitlines():
@@ -232,7 +237,7 @@ class Sampler:
         temps += [{"comp": "Carte graphique", "name": x["name"], "c": x["c"], "disk": ""} for x in g if x["c"]]
         ident = dict(identity())
         model = ident.pop("cpu_model")
-        r = {**ident, "agent": "linux", "macs": macs, "ip": ip, "uptime": float(rd("/proc/uptime", "0").split()[0]),
+        r = {**ident, "agent": "linux", "power": 1, "wol": wol(n["iface"]), "macs": macs, "ip": ip, "uptime": float(rd("/proc/uptime", "0").split()[0]),
              "cpu": {"model": model, "pct": pct[0] if pct else 0, "cores": pct[1:], "load": [float(x) for x in rd("/proc/loadavg").split()[:3]]},
              "mem": memory(), "temps": temps, "fans": fans, "disks": disks, "fs": filesystems(), "gpu": g,
              "watts": round((e - self.e) / 1e6 / dt, 1) if e is not None and self.e is not None and e >= self.e else None,
@@ -241,6 +246,13 @@ class Sampler:
              "containers": containers()}
         self.t, self.cpu, self.net, self.e = t, cpu, n, e
         return r
+
+
+def obey(order):
+    """Ordre donné depuis le dashboard. Rien d'autre que ces deux mots n'est accepté."""
+    if order in ("off", "reboot"):
+        print("ordre du dashboard : " + ("extinction" if order == "off" else "redémarrage"), flush=True)
+        run("systemctl", "--no-block", "poweroff" if order == "off" else "reboot")
 
 
 def main():
@@ -258,7 +270,9 @@ def main():
             req = urllib.request.Request(url, json.dumps(s.sample()).encode(),
                                          {"Content-Type": "application/json", "X-Token": token})
             with opener.open(req, timeout=10) as r:
-                wait = min(max(json.load(r).get("interval", 15), 2), 60)
+                d = json.load(r)
+            wait = min(max(d.get("interval", 15), 2), 60)
+            obey(d.get("command"))
             if failed:
                 print("dashboard de nouveau joignable", flush=True)
             failed = False

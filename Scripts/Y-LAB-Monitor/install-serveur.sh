@@ -9,7 +9,7 @@ if [ -f /opt/ylab-monitor/server.py ] && [ ! -f /opt/ylab-monitor/ia.py ] && [ !
   cp -a /opt/ylab-monitor /opt/ylab-monitor.avant
 fi
 mkdir -p /opt/ylab-monitor/web /var/lib/ylab-monitor
-cp server.py services.py ia.py alertes.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
+cp server.py services.py ia.py alertes.py allumage.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
 cp -r web/* /opt/ylab-monitor/web/
 [ -f /var/lib/ylab-monitor/config.json ] || YLAB_DATA=/var/lib/ylab-monitor python3 /opt/ylab-monitor/server.py setup
 chown -R ylab:ylab /var/lib/ylab-monitor

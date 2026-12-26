@@ -133,7 +133,7 @@ function Get-Sample {
   $fs = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object Size | ForEach-Object {
     @{ mount = $_.DeviceID; label = "$($_.VolumeName)"; fs = $_.FileSystem; total = [double]$_.Size; used = [double]($_.Size - $_.FreeSpace) } })
   $up = ((Get-Date) - $os.LastBootUpTime).TotalSeconds
-  @{ agent = 'windows'; host = $env:COMPUTERNAME; os = $os.Caption; kernel = $os.Version; product = $product
+  @{ agent = 'windows'; power = 1; host = $env:COMPUTERNAME; os = $os.Caption; kernel = $os.Version; product = $product
      macs = $macs; ip = $ip; uptime = $up; lhm = [bool]@($temps | Where-Object { $_.comp -notin "Carte graphique", "Disque" }).Count
      cpu = @{ model = ($cpuInfo.Name -replace '\((R|TM)\)|CPU|@.*', '').Trim(); pct = [double]$total; cores = $cores; load = @() }
      mem = @{ total = [double]$os.TotalVisibleMemorySize * 1024; used = [double]($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 1024 }
@@ -150,6 +150,9 @@ while ($true) {
   try {
     $body = [Text.Encoding]::UTF8.GetBytes((Get-Sample | ConvertTo-Json -Depth 5 -Compress))
     $r = Invoke-RestMethod "$($Server.TrimEnd('/'))/api/push" -Method Post -Body $body -ContentType 'application/json' -Headers @{ 'X-Token' = $Token } -TimeoutSec 10 -ErrorAction Stop
+    # Ordre du dashboard. 15 secondes pour enregistrer ; "shutdown /a" annule.
+    if ($r.command -ceq 'off') { & "$env:SystemRoot\System32\shutdown.exe" /s /t 15 /c 'Extinction demandee depuis le dashboard Y-LAB' }
+    elseif ($r.command -ceq 'reboot') { & "$env:SystemRoot\System32\shutdown.exe" /r /t 15 /c 'Redemarrage demande depuis le dashboard Y-LAB' }
     if ($r.interval) { $wait = [math]::Min([math]::Max([int]$r.interval, 2), 60) }
   } catch { }
 }
