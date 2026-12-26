@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-import base64, getpass, hashlib, hmac, http.server, ipaddress, json, os, queue, re, secrets
+import base64, calendar, getpass, hashlib, hmac, http.server, ipaddress, json, os, queue, re, secrets
 import socket, sqlite3, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
 from alertes import Alerts
 from allumage import Power
 from ia import Assistant, Parti, Refus
+from internet import Internet
+from nuit import Night
 from services import Services
+from taches import Tasks
 
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("YLAB_DATA", HERE / "data"))
@@ -262,7 +265,7 @@ class Monitor:
             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);""")
         self.db.row_factory = sqlite3.Row
         have = [r["name"] for r in self.db.execute("PRAGMA table_info(devices)")]
-        for col, typ in (("icon", "TEXT"), ("watts", "REAL")):
+        for col, typ in (("icon", "TEXT"), ("watts", "REAL"), ("known", "INT DEFAULT 1")):
             if col not in have:
                 self.db.execute(f"ALTER TABLE devices ADD COLUMN {col} {typ}")
         self.price = float(self.kv("price") or PRICE)
@@ -288,7 +291,9 @@ class Monitor:
         self.my_ip = lan_ip(cfg["switch"]["ip"]) or "localhost"
         self.services = Services(self, DATA)
         self.ia = Assistant(self, parts)
-        self.pw = Power(self)
+        self.budget, self.fresh = float(self.kv("budget") or 0), {}
+        self.pw, self.tasks, self.net = Power(self), Tasks(self), Internet(self)
+        self.night = Night(self)
         self.alerts = Alerts(self, parts, save_config)
 
     def kv(self, k, v=None):
@@ -306,8 +311,8 @@ class Monitor:
         print(f"[{kind}] {text}", flush=True)
 
     def save_device(self, d):
-        self.db.execute("REPLACE INTO devices(mac,name,ip,host,port,wired,first,last,acked,icon,watts) VALUES"
-                        "(:mac,:name,:ip,:host,:port,:wired,:first,:last,:acked,:icon,:watts)", d)
+        self.db.execute("REPLACE INTO devices(mac,name,ip,host,port,wired,first,last,acked,icon,watts,known) VALUES"
+                        "(:mac,:name,:ip,:host,:port,:wired,:first,:last,:acked,:icon,:watts,:known)", d)
 
     def machine_of(self, mac):
         return next((i for i, m in self.machines.items() if mac in m["report"].get("macs", [])), None)
@@ -334,8 +339,10 @@ class Monitor:
             new = d is None
             if new:
                 d = {"mac": mac, "name": None, "ip": self.arp.get(mac), "host": None, "port": port,
-                     "wired": 0, "first": now, "last": now, "acked": 1, "icon": None, "watts": None}
+                     "wired": 0, "first": now, "last": now, "acked": 1, "icon": None, "watts": None, "known": int(baseline)}
                 self.devices[mac] = d
+                if not baseline:
+                    self.fresh[mac] = now
             changed = new or port != d["port"]
             popup = (wired and not d["wired"]) or (new and (self.notify_uplink or not self.has_switch))
             if popup and not baseline:
@@ -468,9 +475,24 @@ class Monitor:
             r = self.db.execute("SELECT SUM(wh) FROM energy WHERE day LIKE ?", (prefix + "%",)).fetchone()[0] or 0
             return r + sum(v for (d, _), v in self.wh.items() if d.startswith(prefix))
         items = self.power()
-        return {"total": sum(p["w"] for p in items.values()), "items": items, "price": self.price,
+        now, months = time.localtime(), {}
+        y, m = now.tm_year, now.tm_mon
+        for _ in range(12):
+            k = f"{y}-{m:02}"
+            months[k] = total(k)
+            y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+        while len(months) > 1 and not list(months.values())[-1]:
+            months.popitem()
+        prev = f"{now.tm_year - (now.tm_mon == 1)}-{(now.tm_mon - 2) % 12 + 1:02}"
+        same = self.db.execute("SELECT SUM(wh) FROM energy WHERE day LIKE ? AND day<=?", (prev + "%", f"{prev}-{now.tm_mday:02}")).fetchone()[0] or 0
+        return {"months": months, "prevSame": same, "budget": self.budget, "day": now.tm_mday + now.tm_hour / 24, "days": calendar.monthrange(now.tm_year, now.tm_mon)[1],
+                "total": sum(p["w"] for p in items.values()), "items": items, "price": self.price,
                 "defaultPrice": self.price == PRICE, "switchWatts": self.switch_watts,
                 "today": total(time.strftime("%Y-%m-%d")), "month": total(time.strftime("%Y-%m"))}
+
+    def month_wh(self, month):
+        r = self.db.execute("SELECT SUM(wh) FROM energy WHERE day LIKE ?", (month + "%",)).fetchone()[0] or 0
+        return r + sum(v for (d, _), v in self.wh.items() if d.startswith(month))
 
     def resolve(self):
         with self.lock:
@@ -507,12 +529,16 @@ class Monitor:
             raise ValueError("aucune adresse MAC")
         r["macs"], mid, now = macs, macs[0], time.time()
         with self.lock:
+            tasks = self.tasks.seen(mid, r)
             m = self.machines.setdefault(mid, {"last": 0, "report": r, "online": False, "saved": 0})
             m["report"] = r
             if not m["online"]:
                 self.event("up", f"{self.label(mid)} est en ligne", mid)
             m.update(last=now, online=True)
             d = self.devices.get(mid)
+            if d and not d["known"]:              # elle a un agent, donc tu la connais
+                d["known"] = 1
+                self.save_device(d)
             if d and r.get("ip") and d["ip"] != r["ip"]:
                 d["ip"] = str(r["ip"])
                 self.save_device(d)
@@ -530,7 +556,7 @@ class Monitor:
                 self.db.commit()
             order = self.pw.seen(mid, r)
         self.dirty.set()
-        return {"interval": self.interval(), **({"command": order} if order else {})}
+        return {"interval": self.interval(), **({"command": order} if order else {}), **({"tasks": tasks} if tasks else {})}
 
     def history(self, mid, seconds):
         seconds = min(max(seconds, 600), HISTORY_DAYS * 86400)
@@ -564,7 +590,7 @@ class Monitor:
                     devs.append({"mac": mid, "name": None, "label": self.label(mid), "ip": m["report"].get("ip"),
                                  "host": m["report"].get("host"), "vendor": self.vendor(mid), "random": False,
                                  "machine": mid, "present": m["online"], "port": port, "lastPort": None,
-                                 "wired": 0, "acked": 1, "icon": None, "watts": None, "first": m["last"], "last": m["last"]})
+                                 "wired": 0, "acked": 1, "known": 1, "icon": None, "watts": None, "first": m["last"], "last": m["last"]})
             ev = [dict(r) for r in self.db.execute("SELECT * FROM events ORDER BY ts DESC LIMIT 40")]
             return {"now": time.time(), "switch": self.switch, "switchError": self.switch_error,
                     "switchSeen": self.switch_seen, "switchIp": self.cfg["switch"]["ip"],
@@ -572,7 +598,7 @@ class Monitor:
                     "machines": {i: {"last": m["last"], "online": m["online"], "report": m["report"]}
                                  for i, m in self.machines.items()},
                     "notifyUplink": self.notify_uplink, "power": self.energy(),
-                    "services": self.services.public(), "alerts": self.alerts.public(), "pw": self.pw.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
+                    "services": self.services.public(), "alerts": self.alerts.public(), "pw": self.pw.public(), "tasks": self.tasks.public(), "net": self.net.public(), "night": self.night.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
                     "url": f"http://{self.my_ip}:{self.cfg['port']}", "token": self.cfg["token"]}
 
     def deck(self):
@@ -714,6 +740,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply(200, self.mon.ia.info())
             if path == "/api/events":
                 return self.stream()
+            if path == "/api/net/history":
+                with self.mon.lock:
+                    return self.reply(200, self.mon.net.history(min(max(int(query.partition("s=")[2] or 86400), 3600), 30 * 86400)))
             if path == "/api/history":
                 q = dict(x.split("=", 1) for x in query.split("&") if "=" in x)
                 return self.reply(200, self.mon.history("total" if q.get("id") == "total" else norm_mac(q.get("id", "").replace("%3A", ":")),
@@ -778,6 +807,24 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         mon.services.remove(d.get("id"))
                     else:
                         mon.services.update(d)
+                elif path == "/api/task":
+                    mon.tasks.ask(norm_mac(d.get("mac", "")), d)
+                elif path == "/api/night":
+                    mon.night.update(d)
+                elif path == "/api/night/run":
+                    mon.night.start(norm_mac(d.get("mac", "")) or None, manual=True)
+                elif path == "/api/night/brief":
+                    if not mon.alerts.cfg.get("hook"):
+                        raise ValueError("active d'abord les alertes Discord")
+                    mon.night.briefing()
+                elif path == "/api/net/test":
+                    mon.net.test()
+                elif path == "/api/known":
+                    for x in [norm_mac(d["mac"])] if d.get("mac") else list(mon.devices):
+                        if x in mon.devices:
+                            mon.devices[x]["known"] = 1
+                            mon.save_device(mon.devices[x])
+                    mon.db.commit()
                 elif path == "/api/power":
                     mon.pw.ask(norm_mac(d.get("mac", "")), d.get("action"))
                 elif path == "/api/alerts":
@@ -791,6 +838,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if "price" in d:
                         mon.price = bounded(d["price"], 5) or PRICE
                         mon.kv("price", str(mon.price))
+                    if "budget" in d:
+                        mon.budget = bounded(d["budget"], 10000) or 0
+                        mon.kv("budget", str(mon.budget))
                     if "switchWatts" in d:
                         w = bounded(d["switchWatts"], 5000)
                         mon.switch_watts = SWITCH_WATTS if w is None else w
@@ -807,7 +857,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     if not dev and mac in mon.machines and path == "/api/device":
                         rep, t = mon.machines[mac]["report"], mon.machines[mac]["last"]
                         dev = mon.devices[mac] = {"mac": mac, "name": None, "ip": rep.get("ip"), "host": None, "port": None,
-                                                  "wired": 0, "first": t, "last": t, "acked": 1, "icon": None, "watts": None}
+                                                  "wired": 0, "first": t, "last": t, "acked": 1, "icon": None, "watts": None, "known": 1}
                     if path == "/api/forget":
                         mac = norm_mac(d.get("mac", ""))
                         mon.devices.pop(mac, None)
@@ -827,7 +877,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                             port = mon.present.get(mac)
                             if dev["wired"] and mon.port_meta.pop(port, None):
                                 mon.kv("ports", json.dumps(mon.port_meta))
-                        dev["acked"] = 1
+                        dev["acked"] = dev["known"] = 1
                         mon.save_device(dev)
                     else:
                         return self.reply(404, {"error": "appareil inconnu"})
@@ -906,7 +956,7 @@ def main():
     if not cfg.get("ui_password"):
         sys.exit("Lance d'abord : python3 server.py setup")
     Handler.mon = mon = Monitor(cfg)
-    for f in (mon.poll_loop, mon.broadcast_loop, mon.services.loop, mon.alerts.loop):
+    for f in (mon.poll_loop, mon.broadcast_loop, mon.services.loop, mon.alerts.loop, mon.net.loop, mon.night.loop):
         threading.Thread(target=guard, args=(f,), daemon=True).start()
     print(f"Y-LAB Monitor : http://{lan_ip(cfg['switch']['ip']) or 'localhost'}:{cfg['port']}", flush=True)
     try:

@@ -33,6 +33,8 @@ Sur un Debian minimal, installe d'abord `curl` et `sudo`. Sur Proxmox, connecté
 
 ## Mes services (barre de gauche)
 
+Trois menus : Services, Sauvegardes et Internet. Le titre ouvre la page, le chevron déplie ou replie. Une pastille rouge compte les problèmes, même menu replié.
+
 - Un clic ouvre le service dans un nouvel onglet. Pastille verte : il répond. Rouge : il ne répond pas, la raison s'affiche au survol.
 - Le crayon change le nom, l'adresse, le logo et la place dans la liste, ou supprime le service.
 - « Ajouter un service » : le logo est choisi d'après le nom, sinon récupéré sur le site. Tu peux aussi importer une image.
@@ -66,8 +68,10 @@ Autre modèle ou autre adresse de relais : ajoute dans `/var/lib/ylab-monitor/co
 | Alerte | Envoyée après |
 |---|---|
 | Service, machine toujours allumée | environ 1 min de panne |
-| Température critique (processeur et carte graphique 90 °C, disque 60 °C, NVMe 75 °C), disque plein à 90 % | environ 1 min |
+| Température critique (processeur et carte graphique 90 °C, NVMe 75 °C), disque au-dessus de 50 °C, disque plein à 90 %, disque qui montre des signes de panne | environ 1 min |
 | Switch illisible, relais IA arrêté | environ 2 min |
+| Sauvegarde échouée, appareil inconnu, budget électricité | dès que c'est détecté |
+| Coupure Internet de plus d'une minute | au retour de la connexion |
 
 - Un seul message par panne, puis un autre quand c'est réparé.
 - Rien n'est envoyé pendant les 3 minutes qui suivent le démarrage du dashboard.
@@ -105,6 +109,37 @@ WantedBy=multi-user.target
 FIN
 sudo systemctl enable --now wol
 ```
+
+## Sauvegardes sur le DAS
+
+`install-serveur.sh` demande une fois sur quel disque les mettre. Elles vont dans `Sauvegarde/<ordinateur>/<date>/`, visibles par le partage `stockage`.
+
+- **Serveur** : `/var/www`, `/home`, `/srv`, Gitea, bases MariaDB et SQLite, conteneurs Incus, `/etc`, `/opt`, `/root`. Les films de `/srv/stockage` ne sont pas copiés.
+- **Vaultwarden** : sauvegardé avec son conteneur Incus.
+- Les conteneurs, le coffre, les bases et les réglages ne sont lisibles que par root.
+- **Autres ordinateurs** : les dossiers choisis dans la page Sauvegardes, envoyés par l'agent.
+- **Versions** : la dernière de chaque jour sur 7 jours, de chaque semaine sur 4 semaines, et toujours les 3 plus récentes. Un fichier inchangé ne prend la place qu'une fois.
+- Les fichiers appartiennent à root : un PC peut les lire par le partage, pas les modifier.
+- Un ordinateur éteint reçoit 3 signaux de réveil. Sans réponse, il est noté « PC éteint », ce n'est pas un échec. S'il a été réveillé pour ça, il est éteint à la fin, sauf si une session est ouverte.
+- Le DAS n'est pas lui-même sauvegardé : un disque du DAS perdu, c'est ce qu'il contient qui est perdu.
+
+Récupérer un fichier : copie-le depuis `Sauvegarde/...`. Pour le serveur (remplace `VERSION`) :
+
+```bash
+S="/mnt/das1/Sauvegarde/HP/VERSION"
+sudo rsync -a "$S/Fichiers/var/www/" /var/www/            # puis remets les droits, notés dans droits-Fichiers.txt.gz
+sudo zcat "$S/Bases/mariadb.sql.gz" | sudo mariadb          # remplace TOUTES les bases
+sudo incus import "$S/Conteneurs/openwebui.tar.gz"          # le conteneur ne doit plus exister
+```
+
+Changer de disque : modifie `disque` dans `/var/lib/ylab-sauvegarde/config.json`, puis `sudo systemctl restart ylab-sauvegarde`.
+
+## Services, Internet, mises à jour
+
+- **Redémarrer un service** : liste fixe dans `agent.py` (`UNITS`). SSH et le réseau n'y sont pas, pour ne pas perdre l'accès.
+- **Internet** : une mesure par minute, et un test de débit chaque matin à l'heure du résumé (jusqu'à 350 Mo par test, chez Cloudflare).
+- **Mises à jour** : cherchées toutes les 6 h, installées seulement quand tu cliques.
+- **Santé des disques** : lue avec les températures. Une alerte part au premier secteur illisible.
 
 ## Donner un nom à un appareil
 
@@ -165,7 +200,7 @@ Pour garder noms et historique, arrête `ylab-monitor` des deux côtés et copie
 Le dashboard est en http, pour ton réseau local et Tailscale. Ne le publie pas avec Cloudflare.
 Le mot de passe du switch est dans `/var/lib/ylab-monitor/config.json`, lisible seulement par le service.
 Le serveur ne fait que lire le switch, il ne change aucun réglage.
-L'agent n'accepte que deux ordres du dashboard : éteindre et redémarrer. Il faut être connecté au dashboard pour les donner.
+L'agent n'accepte qu'une liste fixe d'ordres : éteindre, redémarrer, relancer un service autorisé, gérer un conteneur Incus, chercher ou installer les mises à jour, et sauvegarder. Il faut être connecté au dashboard pour les donner.
 
 Désinstaller un agent : `sudo bash install-agent.sh --remove` sous Linux, `.\install-agent.ps1 -Remove` sous Windows en administrateur.
 

@@ -6,10 +6,13 @@ from urllib.parse import urlsplit
 DISCORD = "https://discord.com"
 KINDS = {"service": "Un service ne répond plus", "machine": "Une machine toujours allumée ne répond plus",
          "temp": "Une température est critique", "disk": "Un disque est plein à 90 %", "switch": "Le switch n'est plus lisible",
-         "ia": "Le relais de l'IA ne répond plus"}
-DELAY = {"service": 60, "machine": 60, "temp": 60, "disk": 60, "switch": 120, "ia": 120}    # secondes avant d'alerter
+         "ia": "Le relais de l'IA ne répond plus", "backup": "Une sauvegarde a échoué", "health": "Un disque montre des signes de panne",
+         "internet": "Internet a été coupé plus d'une minute", "device": "Un appareil inconnu arrive sur le réseau", "budget": "Le budget électricité est bientôt atteint ou dépassé"}
+FIRST = ["service", "machine", "temp", "disk", "switch", "ia"]        # types de la première version : les suivants sont actifs par défaut
+DISK_MAX = 50
+DELAY = {"service": 60, "machine": 60, "temp": 60, "disk": 60, "switch": 120, "ia": 120, "health": 60}    # secondes avant d'alerter
 CALM, START, TICK, GAP = 30, 180, 10, 300
-RED, GREEN, BLUE = 0xE5484D, 0x30A46C, 0x7C5CDB
+RED, GREEN, BLUE, ORANGE = 0xE5484D, 0x30A46C, 0x7C5CDB, 0xF5A524
 
 
 def dur(s):
@@ -30,7 +33,17 @@ def parse_hook(v):
     return f"{m[1]}/{m[2]}"
 
 
+def size(b):
+    b = b or 0
+    for u in ("o", "Ko", "Mo", "Go", "To"):
+        if b < 1024 or u == "To":
+            return f"{b:.1f} {u}".replace(".0 ", " ").replace(".", ",")
+        b /= 1024
+
+
 class Alerts:
+    dur, safe, size = staticmethod(dur), staticmethod(safe), staticmethod(size)
+
     def __init__(self, mon, parts, save):
         self.mon, self.parts, self.save_cfg = mon, parts, save
         self.cfg = mon.cfg.setdefault("discord", {})
@@ -42,7 +55,8 @@ class Alerts:
 
     # -- réglages
     def kinds(self):
-        return [k for k in self.cfg.get("kinds", KINDS) if k in KINDS]
+        saved, offered = self.cfg.get("kinds", list(KINDS)), self.cfg.get("offered", FIRST)
+        return [k for k in KINDS if k in saved or k not in offered]
 
     def always_on(self, mid):
         """Par défaut : les machines Linux. Un PC Windows s'éteint normalement."""
@@ -54,7 +68,7 @@ class Alerts:
 
     def public(self):
         """Le lien n'est jamais renvoyé à la page : il suffit à écrire dans le salon."""
-        return {"on": bool(self.cfg.get("hook")), "error": self.error, "kinds": self.kinds(), "labels": KINDS,
+        return {"on": bool(self.cfg.get("hook")), "error": self.error, "kinds": self.kinds(), "labels": KINDS, "diskMax": self.cfg.get("diskMax", DISK_MAX),
                 "machines": [{"id": i, "name": self.mon.label(i), "on": self.always_on(i)} for i in self.mon.machines]}
 
     def update(self, d):
@@ -65,7 +79,15 @@ class Alerts:
         elif str(d.get("hook") or "").strip():
             new["hook"] = parse_hook(d["hook"])
         if isinstance(d.get("kinds"), list):
-            new["kinds"] = [k for k in KINDS if k in d["kinds"]]
+            new["kinds"], new["offered"] = [k for k in KINDS if k in d["kinds"]], list(KINDS)
+        if d.get("diskMax") not in (None, ""):
+            try:
+                v = float(str(d["diskMax"]).replace(",", "."))
+            except ValueError:
+                v = 0
+            if not 30 <= v <= 70:
+                raise ValueError("la limite des disques doit être entre 30 et 70 °C")
+            new["diskMax"] = v
         if isinstance(d.get("machines"), dict):
             new["machines"] = {i: bool(v) for i, v in d["machines"].items() if i in self.mon.machines}
         if new.get("hook") != self.cfg.get("hook"):
@@ -109,9 +131,56 @@ class Alerts:
             raise ValueError(err)
 
     @staticmethod
-    def embed(title, text, color, at=None):
-        return {"title": title[:250], "description": text[:1000], "color": color,
+    def embed(title, text, color, at=None, room=1000):
+        return {"title": title[:250], "description": text[:room], "color": color,
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at or time.time()))}
+
+    def note(self, kind, title, text, level="info"):
+        """Message unique, sans suivi de panne. Sous mon.lock."""
+        if self.cfg.get("hook") and kind in self.kinds():
+            self.queue.append(self.embed(title, text, {"bad": RED, "warn": ORANGE, "ok": GREEN}.get(level, BLUE)))
+
+    def brief(self, title, text, level):
+        if self.cfg.get("hook"):
+            self.queue.append(self.embed("☀️ " + title, text, [GREEN, ORANGE, RED][level], room=4000))
+
+    @staticmethod
+    def disk_trouble(d):
+        """Signe de panne d'un disque, en clair, ou ''."""
+        h = d.get("health") or {}
+        n = lambda k: h[k] if isinstance(h.get(k), (int, float)) else 0
+        if h.get("ok") is False:
+            return "le disque annonce lui-même une panne, remplace-le vite"
+        lost = max(n("pending"), n("bad"))
+        if lost:
+            return f"{lost:.0f} secteur(s) illisible(s), sauvegarde ce qu'il contient et prévois son remplacement"
+        if n("realloc") >= 10:
+            return f"{n('realloc'):.0f} secteurs remplacés, il s'use"
+        if n("wear") >= 90:
+            return f"usé à {n('wear'):.0f} %"
+        return ""
+
+    def extras(self):
+        """Appareils inconnus et budget électricité. Sous mon.lock."""
+        mon, now = self.mon, time.time()
+        for mac, t in list(mon.fresh.items()):
+            d = mon.devices.get(mac)
+            if not d or d["known"]:
+                del mon.fresh[mac]
+            elif now - t > 40:                  # le temps de trouver son adresse et son nom
+                del mon.fresh[mac]
+                what = mon.vendor(mac) or ("adresse MAC aléatoire, souvent un téléphone" if int(mac[:2], 16) & 2 else "fabricant inconnu")
+                port = mon.present.get(mac)
+                self.note("device", "❓ Appareil inconnu sur le réseau", f"{safe(mon.label(mac))}\nAdresse IP : {d['ip'] or 'inconnue'}\nMAC : {mac}\n{safe(what)}"
+                          + (f"\nPort {port} du switch" if port and d["wired"] else "") + "\nSi tu le connais, dis-le dans la liste des appareils du dashboard.", "warn")
+        if mon.budget and now - getattr(self, "budget_at", 0) > 600:
+            self.budget_at, month = now, time.strftime("%Y-%m")
+            spent = mon.month_wh(month) / 1000 * mon.price
+            step = "100" if spent >= mon.budget else "80" if spent >= .8 * mon.budget else ""
+            if step and mon.kv("budget_sent") not in (f"{month}:{step}", f"{month}:100"):
+                mon.kv("budget_sent", f"{month}:{step}")
+                self.note("budget", "⚡ Budget électricité " + ("dépassé" if step == "100" else "bientôt atteint"),
+                          f"{spent:.2f} € dépensés ce mois-ci, pour un budget de {mon.budget:.2f} €.".replace(".", ",", 1).replace(".", ",", 1), "bad" if step == "100" else "warn")
 
     def flush(self):
         """Sans Internet, les messages attendent et partent au retour, avec leur heure d'origine."""
@@ -139,11 +208,19 @@ class Alerts:
         for mid, m in mon.machines.items():
             name = safe(mon.label(mid))
             if not m["online"]:
-                unknown |= {k for k in self.open if k.startswith((f"temp:{mid}:", f"disk:{mid}:"))}
+                unknown |= {k for k in self.open if k.startswith((f"temp:{mid}:", f"disk:{mid}:", f"health:{mid}:"))}
                 if self.watched(mid):
                     bad["machine:" + mid] = (f"{name} ne répond plus", "La machine est éteinte, débranchée, ou son agent est arrêté.", f"{name} est de retour")
                 continue
-            for part, c, _, hi, crit in self.parts(m["report"]):
+            top = self.cfg.get("diskMax", DISK_MAX)
+            for d in m["report"].get("disks", []):
+                who, c, key = f"{safe(d.get('model'))}" + (" (DAS)" if d.get("usb") else ""), d.get("c"), f"temp:{mid}:disk-{d.get('dev')}"
+                if d.get("kind") != "NVMe" and c is not None and (c > top - 3 if self.open.get(key, {}).get("sent") else c > top):
+                    bad[key] = (f"{name} : un disque chauffe", f"{who} : {c:.0f} °C, limite {top:.0f} °C. Vérifie la ventilation.", f"{name} : {who} a refroidi")
+                w = self.disk_trouble(d)
+                if w:
+                    bad[f"health:{mid}:{d.get('dev')}"] = (f"{name} : disque fragile", f"{who} : {w}.", f"{name} : {who} ne signale plus de problème")
+            for part, c, _, hi, crit in self.parts({**m["report"], "disks": [d for d in m["report"].get("disks", []) if d.get("kind") == "NVMe"]}):
                 key = f"temp:{mid}:{part}"
                 # Une fois l'alerte lancée, elle tient jusqu'au retour sous le seuil « élevé ».
                 if c is not None and c >= (hi if self.open.get(key, {}).get("sent") else crit):
@@ -181,7 +258,7 @@ class Alerts:
             bad = {k: v for k, v in bad.items() if on and k.split(":")[0] in kinds}
             for k, (title, text, fixed) in bad.items():
                 a = self.open.setdefault(k, {"since": now, "sent": False})
-                a.update(fixed=fixed, ok=None)
+                a.update(title=title, fixed=fixed, ok=None)
                 # Juste après un démarrage du serveur, les services ont le temps de se lancer.
                 if not a["sent"] and now - a["since"] >= DELAY[k.split(":")[0]] and now - self.started >= START:
                     a["sent"] = True
@@ -190,7 +267,7 @@ class Alerts:
             for k in [k for k in self.open if k not in bad]:
                 a, kind = self.open[k], k.split(":")[0]
                 gone = not on or kind not in kinds or (kind == "service" and k not in alive) \
-                    or (kind in ("machine", "temp", "disk") and k[len(kind) + 1:][:17] not in self.mon.machines) \
+                    or (kind in ("machine", "temp", "disk", "health") and k[len(kind) + 1:][:17] not in self.mon.machines) \
                     or (kind == "machine" and not self.watched(k[8:25]))
                 if gone or (not a["sent"] and k not in unknown):
                     del self.open[k]              # supprimé, décoché, ou panne trop brève pour déranger
@@ -201,6 +278,7 @@ class Alerts:
                         del self.open[k]
             if json.dumps(self.open) != before:
                 self.mon.kv("alerts", json.dumps(self.open))
+            self.extras()
             self.mon.kv("alive", str(now))
 
     def loop(self):

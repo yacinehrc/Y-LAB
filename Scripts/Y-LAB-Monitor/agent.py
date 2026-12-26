@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import glob, json, os, re, shutil, subprocess, sys, time, urllib.request
+import glob, http.client, json, os, re, shutil, stat, subprocess, sys, threading, time, urllib.request
+from urllib.parse import urlsplit
 
 
 def rd(p, d=""):
@@ -25,6 +26,7 @@ def cached(ttl):
             if time.monotonic() - box["t"] > ttl:
                 box["v"], box["t"] = f(), time.monotonic()
             return box["v"]
+        w.box = box
         return w
     return deco
 
@@ -132,15 +134,34 @@ def smart_temps():
         for p in glob.glob("/sys/block/sd*"):
             dev = os.path.basename(p)
             for args in ((), ("-d", "sat"), ("-d", "sat,12"), ("-d", "usbjmicron")):
-                txt = run("smartctl", "-n", "standby", "-A", "-j", *args, "/dev/" + dev)
+                txt = run("smartctl", "-n", "standby", "-H", "-A", "-j", *args, "/dev/" + dev)
                 try:
-                    c = json.loads(txt).get("temperature", {}).get("current")
+                    d = json.loads(txt)
                 except ValueError:
-                    c = None
+                    d = {}
+                c = d.get("temperature", {}).get("current")
                 if c or re.search(r"in standby mode", txt, re.I):
                     out[dev] = (c, not c)
+                    if c:
+                        HEALTH[dev] = health(d)
                     break
+        for p in glob.glob("/dev/nvme[0-9]"):
+            try:
+                HEALTH[os.path.basename(p) + "n1"] = health(json.loads(run("smartctl", "-H", "-A", "-j", p)))
+            except ValueError:
+                pass
     return out
+
+
+HEALTH = {}         # dernière santé lue, gardée quand le disque dort
+
+
+def health(d):
+    """Ce qui annonce une panne : verdict du disque, secteurs remplacés, illisibles ou en attente."""
+    a = {x.get("id"): (x.get("raw") or {}).get("value", 0) for x in (d.get("ata_smart_attributes") or {}).get("table", [])}
+    n = d.get("nvme_smart_health_information_log") or {}
+    return {"ok": (d.get("smart_status") or {}).get("passed"), "realloc": a.get(5), "pending": a.get(197), "bad": a.get(198),
+            "hours": (d.get("power_on_time") or {}).get("hours"), "wear": n.get("percentage_used"), "media": n.get("media_errors")}
 
 
 @cached(60)
@@ -198,7 +219,7 @@ def parse_nvidia(txt):
 @cached(30)
 def containers():
     try:
-        return [{"name": c["name"], "status": c["status"], "type": "VM" if c.get("type") == "virtual-machine" else "conteneur",
+        return [{"name": c["name"], "project": c.get("project", "default"), "status": c["status"], "type": "VM" if c.get("type") == "virtual-machine" else "conteneur",
                  "mem": ((c.get("state") or {}).get("memory") or {}).get("usage", 0)}
                 for c in json.loads(run("incus", "list", "--all-projects", "-f", "json"))] if shutil.which("incus") else []
     except (ValueError, KeyError, TypeError):
@@ -227,6 +248,7 @@ class Sampler:
         for d in disks:
             c, d["sleep"] = smart.get(d["dev"], (None, False))
             d["c"] = have.get(d["dev"], c)
+            d["health"] = HEALTH.get(d["dev"])
             if d["dev"] not in have and c:
                 temps.append({"comp": "Disque", "name": d["model"], "c": c, "disk": d["dev"]})
         names = {d["dev"]: d["model"] for d in disks}
@@ -243,9 +265,225 @@ class Sampler:
              "watts": round((e - self.e) / 1e6 / dt, 1) if e is not None and self.e is not None and e >= self.e else None,
              "net": {"iface": n["iface"], "mbps": n["mbps"],
                      "rx": max(0, n["rx"] - self.net["rx"]) / dt if same else 0, "tx": max(0, n["tx"] - self.net["tx"]) / dt if same else 0},
-             "containers": containers()}
+             "containers": containers(), "caps": 2, "units": units(), "ssh": ssh_attempts(), "updates": dict(UPDATES),
+             "session": True, "done": list(DONE)}
         self.t, self.cpu, self.net, self.e = t, cpu, n, e
         return r
+
+
+# ------------------------------------------------------------------ services, connexions, mises à jour
+# Seuls services que le dashboard a le droit de redémarrer. Ni ssh, ni le réseau : tu pourrais perdre l'accès.
+UNITS = re.compile(r"(gitea|beszel-(hub|agent)|cockpit|nginx|apache2|mariadb|mysql|postgresql|redis-server|smbd|nmbd|php[\d.]+-fpm|"
+                   r"ia-reveil|docker|jellyfin|pveproxy|devstudio-[\w.-]+|ylab-sauvegarde)\.service")
+
+
+@cached(20)
+def units():
+    out = []
+    for line in run("systemctl", "list-units", "--type=service", "--all", "--no-legend", "--plain", "--no-pager").splitlines():
+        f = line.split(None, 4)
+        if len(f) >= 4 and UNITS.fullmatch(f[0]) and f[1] == "loaded":
+            out.append({"name": f[0][:-8], "state": f[2], "sub": f[3]})
+    return out
+
+
+@cached(300)
+def ssh_attempts():
+    """Connexions SSH des dernières 24 h : refusées par adresse, et dernières acceptées."""
+    if os.geteuid() or not shutil.which("journalctl"):
+        return None
+    bad, users, good = {}, {}, []
+    for line in run("journalctl", "-u", "ssh", "-u", "sshd", "-S", "-24h", "-o", "short-unix", "--no-pager", "-q", timeout=40).splitlines():
+        m = re.search(r"Failed \S+ for (?:invalid user )?(.{0,40}?) from ([0-9a-fA-F.:]+) port", line)
+        if m:
+            bad[m[2]] = bad.get(m[2], 0) + 1
+            users[m[1]] = users.get(m[1], 0) + 1
+        elif m := re.match(r"([\d.]+) .*Accepted (\S+) for (\S+) from ([0-9a-fA-F.:]+) port", line):
+            good.append({"ts": float(m[1]), "how": m[2], "user": m[3], "ip": m[4]})
+    ban = re.search(r"Currently banned:\s*(\d+)", run("fail2ban-client", "status", "sshd")) if shutil.which("fail2ban-client") else None
+    top = lambda d: [list(x) for x in sorted(d.items(), key=lambda x: -x[1])[:8]]
+    return {"failed": sum(bad.values()), "ips": top(bad), "users": top(users), "ok": good[-5:][::-1], "banned": int(ban[1]) if ban else None}
+
+
+UPDATES = {}
+APT = ["systemd-run", "--quiet", "--collect", "--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=LC_ALL=C.UTF-8"]
+
+
+def check_updates(refresh=True):
+    """apt écrit sur le système, ce que l'agent n'a pas le droit de faire : systemd-run s'en charge."""
+    if os.geteuid() or not shutil.which("apt-get"):
+        return
+    if refresh:
+        run(*APT, "--wait", "apt-get", "update", "-qq", timeout=300)
+    l = [x for x in run("env", "LC_ALL=C", "apt", "list", "--upgradable", timeout=60).splitlines() if "upgradable from" in x]
+    try:
+        kernel = os.path.basename(os.readlink("/vmlinuz")).replace("vmlinuz-", "")
+    except OSError:
+        kernel = ""
+    UPDATES.update(count=len(l), security=sum("-security" in x.split()[0] for x in l), names=[x.split("/")[0] for x in l][:60],
+                   ts=time.time(), reboot=os.path.exists("/run/reboot-required") or bool(kernel) and kernel != os.uname().release)
+
+
+def updates_loop():
+    time.sleep(20)
+    while True:
+        check_updates()
+        time.sleep(6 * 3600)
+
+
+def upgrade():
+    """Installe les mises à jour en gardant tes fichiers de configuration, sans jamais retirer un paquet (sauf Proxmox, qui l'exige)."""
+    how = ["full-upgrade"] if os.path.isdir("/etc/pve") else ["upgrade", "--with-new-pkgs"]
+    UPDATES["running"] = True
+    try:
+        p = subprocess.run([*APT, "--wait", "--pipe", "apt-get", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+                            "-o", "DPkg::Lock::Timeout=300", *how], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=3 * 3600)
+        if p.returncode:
+            raise ValueError("apt a échoué : " + " ".join(p.stdout.split("\n")[-6:]).strip()[-300:])
+    finally:
+        UPDATES["running"] = False
+        check_updates(False)
+    return "Mises à jour installées" + (", redémarrage conseillé" if UPDATES.get("reboot") else "")
+
+
+# ------------------------------------------------------------------ sauvegarde vers le DAS
+XDG = {"documents": "DOCUMENTS", "desktop": "DESKTOP", "pictures": "PICTURES", "videos": "VIDEOS", "downloads": "DOWNLOAD"}
+
+
+def homes():
+    out = []
+    for line in rd("/etc/passwd").splitlines():
+        f = line.split(":")
+        if len(f) > 6 and 1000 <= int(f[2]) < 60000 and os.path.isdir(f[5]) and "nologin" not in f[6]:
+            out.append((f[0], f[5]))
+    return out
+
+
+def sources(folders):
+    """[(dossier réel, nom dans la sauvegarde)]"""
+    out, people = [], homes()
+    for f in folders:
+        if f.get("path"):
+            if f["path"].startswith("/"):
+                out.append((os.path.normpath(f["path"]), f["as"]))
+            continue
+        for user, home in people:
+            m = re.search(rf'^XDG_{XDG.get(f.get("key"), "-")}_DIR="([^"]+)"', rd(home + "/.config/user-dirs.dirs"), re.M)
+            d = m[1].replace("$HOME", home).rstrip("/") if m else ""
+            if d and d != home:
+                out.append((d, f["as"] if len(people) == 1 else f"{user}/{f['as']}"))
+    return out
+
+
+def backup(t, server):
+    base, sid = f"{urlsplit(server).hostname}:{int(t['port'])}", re.sub(r"[^0-9a-f]", "", t["session"])
+    files, lines, warn = [], [], []
+    src = sources(t["folders"])
+    for d, name in src:
+        if not os.path.isdir(d):
+            warn.append(f"dossier absent : {d}")
+        for top, dirs, names in os.walk(d, onerror=lambda e: warn.append(f"illisible : {e.filename}")):
+            dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(top, x))]
+            for n in names:
+                p = os.path.join(top, n)
+                try:
+                    st = os.lstat(p)
+                except OSError:
+                    continue
+                rel = name + "/" + os.path.relpath(p, d)
+                if stat.S_ISREG(st.st_mode) and not re.search(r"[\n\t\0]", rel):
+                    files.append(p)
+                    lines.append(f"{st.st_size}\t{int(st.st_mtime)}\t{rel}")
+    c = http.client.HTTPConnection(base, timeout=600)
+
+    def post(what, body, size=None):
+        c.request("POST", f"/s/{sid}/{what}", body, {} if size is None else {"Content-Length": str(size)})
+        r = c.getresponse()
+        raw = r.read()
+        if r.status != 200:
+            try:
+                raise ValueError(json.loads(raw)["error"])
+            except (KeyError, TypeError):
+                raise ValueError(f"erreur {r.status}") from None
+        return raw
+    need = post("liste", "\n".join(lines).encode("utf-8", "replace")).split()
+    for i in need:
+        for attempt in range(4):
+            try:
+                f = open(files[int(i)], "rb")
+            except OSError:
+                break                       # illisible : le serveur note ce qui n'est pas arrivé
+            with f:
+                n = os.fstat(f.fileno()).st_size
+                try:
+                    post(f"f/{int(i)}", Exactly(f, n), n)
+                    break
+                except (OSError, http.client.HTTPException):
+                    c.close()
+                    if attempt == 3:
+                        raise
+                    time.sleep(5 * (attempt + 1))
+    post("fin", json.dumps({"warn": warn}).encode())
+    return f"{len(files)} fichiers vus, {len(need)} envoyés"
+
+
+class Exactly:
+    """Lit exactement n octets, même si le fichier change pendant la copie."""
+    def __init__(self, f, n):
+        self.f, self.n = f, n
+
+    def read(self, k=-1):
+        k = min(self.n, k if k and k > 0 else 1 << 20)
+        b = self.f.read(k) or b"\0" * k
+        self.n -= len(b)
+        return b
+
+
+# ------------------------------------------------------------------ ordres du dashboard
+DONE = []               # résultats à rapporter à la prochaine mesure
+
+
+def task(t, server):
+    """Exécute un ordre. Tout ce qui n'est pas dans cette liste est refusé."""
+    ok, msg = False, ""
+    try:
+        do = t.get("do")
+        if do == "restart":
+            u = str(t["unit"]) + ".service"
+            if not UNITS.fullmatch(u) or u[:-8] not in [x["name"] for x in units()]:
+                raise ValueError("service non autorisé")
+            p = subprocess.run(["systemctl", "restart", u], capture_output=True, text=True, timeout=120)
+            if p.returncode:
+                raise ValueError(p.stderr.strip()[-250:])
+            msg = f"{u[:-8]} redémarré"
+        elif do == "incus":
+            c = next((c for c in containers() if c["name"] == t["name"] and c["project"] == t.get("project", "default")), None)
+            if not c or t["act"] not in ("start", "stop", "restart"):
+                raise ValueError("conteneur ou action inconnus")
+            p = subprocess.run(["incus", t["act"], c["name"], "--project", c["project"]] + ([] if t["act"] == "start" else ["--timeout", "90"]),
+                               capture_output=True, text=True, timeout=180)
+            if p.returncode:
+                raise ValueError(p.stderr.strip()[-250:])
+            msg = c["name"] + {"start": " démarré", "stop": " arrêté", "restart": " redémarré"}[t["act"]]
+        elif do == "apt-check":
+            check_updates()
+            msg = f"{UPDATES.get('count', 0)} mise(s) à jour en attente"
+        elif do == "upgrade":
+            if UPDATES.get("running"):
+                raise ValueError("déjà en cours")
+            msg = upgrade()
+        elif do == "backup":
+            msg = backup(t, server)
+        else:
+            raise ValueError("ordre inconnu")
+        ok = True
+    except subprocess.TimeoutExpired:
+        msg = "trop long, abandonné"
+    except Exception as e:
+        msg = str(e) or type(e).__name__
+    units.box["t"] = containers.box["t"] = -1e9            # relit l'état tout de suite
+    print(f"ordre {t.get('do')} : {msg}", flush=True)
+    DONE.append({"id": t.get("id"), "ok": ok, "msg": msg[:400]})
 
 
 def obey(order):
@@ -264,15 +502,21 @@ def main():
     token = sys.argv[2] if len(sys.argv) > 2 else os.environ["YLAB_TOKEN"]
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     wait, failed = 2, False
+    threading.Thread(target=updates_loop, daemon=True).start()
     while True:
         time.sleep(wait)
         try:
-            req = urllib.request.Request(url, json.dumps(s.sample()).encode(),
+            m = s.sample()
+            req = urllib.request.Request(url, json.dumps(m).encode(),
                                          {"Content-Type": "application/json", "X-Token": token})
             with opener.open(req, timeout=10) as r:
                 d = json.load(r)
             wait = min(max(d.get("interval", 15), 2), 60)
+            del DONE[:len(m["done"])]              # résultats bien reçus
             obey(d.get("command"))
+            for t in d.get("tasks") or []:
+                threading.Thread(target=task, args=(t, url), daemon=True).start()
+                wait = 2
             if failed:
                 print("dashboard de nouveau joignable", flush=True)
             failed = False

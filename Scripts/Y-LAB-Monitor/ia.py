@@ -209,6 +209,22 @@ class Assistant:
                     L.append(f"  Carte graphique {g['name']} : {g.get('pct') or 0:.0f} %, mémoire {size(g.get('mem_used') or 0)} sur {size(g.get('mem_total') or 0)}")
                 if r.get("containers"):
                     L.append("  Conteneurs Incus : " + ", ".join(f"{c['name']} ({'en marche' if c['status'] == 'Running' else 'arrêté'})" for c in r["containers"][:12]))
+                for d in r.get("disks", []):
+                    bad = mon.alerts.disk_trouble(d)
+                    L.append(f"  Disque {d['model']} ({size(d['size'])}) : " + (f"FRAGILE, {bad}" if bad else "bonne santé" if (d.get("health") or {}).get("ok") else "santé inconnue"))
+                u, s = r.get("updates") or {}, r.get("ssh") or {}
+                if u.get("ts"):
+                    L.append(f"  Mises à jour en attente : {u.get('count', 0)}, dont {u.get('security', 0)} de sécurité" + (". Redémarrage conseillé" if u.get("reboot") else ""))
+                if s:
+                    L.append(f"  Connexions SSH refusées en 24 h : {s.get('failed', 0)}")
+            nt, ng = st["net"], st["night"]
+            L.append("\nINTERNET : " + ("COUPÉ en ce moment" if nt["cut"] else f"fonctionne, {nt['ms']} ms") + f", {len(nt['day']['cuts'])} coupure(s) en 24 h"
+                     + (f". Dernier débit : {nt['speeds'][0]['down']:.0f} Mbit/s en réception" if nt["speeds"] else ""))
+            L.append(f"\nSAUVEGARDES, chaque nuit à {ng['hour']}" + ("" if ng["on"] else " (DÉSACTIVÉES)"))
+            for m in ng["machines"].values():
+                h = m["history"][0] if m["history"] else None
+                if m["on"]:
+                    L.append(f"- {m['name']} : " + (f"{ {'ok': 'réussie', 'partiel': 'incomplète', 'echec': 'ÉCHOUÉE', 'ignore': 'ordinateur éteint, passée'}[h['state']]} le {time.strftime('%d/%m à %H:%M', time.localtime(h['ts']))}. {h['msg']}" if h else "jamais faite"))
             sw = st["switch"]
             L.append("\nSWITCH")
             if st["switchError"]:

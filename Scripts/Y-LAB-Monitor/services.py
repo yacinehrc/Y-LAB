@@ -116,6 +116,8 @@ class Services:
         self.status, self.own, self.wake = {}, set(), threading.Event()
         self.bundled = sorted(p.stem for p in LOGOS.glob("*.svg"))
         self.own_ips()
+        mon.db.execute("CREATE TABLE IF NOT EXISTS avail(day TEXT, id TEXT, ok REAL, total REAL, PRIMARY KEY(day, id))")
+        self.last_check, self.avail = 0, {}
         saved = mon.kv("services")
         if saved is None:
             self.items = [{"id": secrets.token_hex(4), "name": n, "url": u.format(ip=mon.my_ip), "logo": l} for n, u, l in DEFAULTS]
@@ -136,7 +138,7 @@ class Services:
         self.own = {i for i in ips if i != "localhost" and not i.startswith("127.")}
 
     def public(self):
-        return [{**s, **{k: v for k, v in self.status.get(s["id"], {}).items() if k != "fails"}} for s in self.items]
+        return [{**s, "avail": self.avail.get(s["id"]), **{k: v for k, v in self.status.get(s["id"], {}).items() if k != "fails"}} for s in self.items]
 
     def get(self, sid):
         return next((s for s in self.items if s["id"] == sid), None)
@@ -187,6 +189,7 @@ class Services:
         if not s:
             raise ValueError("service inconnu")
         self.items.remove(s)
+        self.mon.db.execute("DELETE FROM avail WHERE id=?", (sid,))
         self.status.pop(sid, None)
         self.save()
         self.tidy()
@@ -262,6 +265,8 @@ class Services:
         with ThreadPoolExecutor(8) as ex:
             res = list(ex.map(self.probe, todo))
         with self.mon.lock:
+            t, day = time.time(), time.strftime("%Y-%m-%d")
+            span, self.last_check = min(t - self.last_check, 90) if self.last_check else 0, t
             for s, (ok, why, ms) in zip(todo, res):
                 now = self.get(s["id"])
                 if not now or now["url"] != s["url"]:
@@ -274,7 +279,21 @@ class Services:
                     self.mon.event("service", f"{now['name']} " + ("répond de nouveau" if up else f"ne répond plus : {why}"))
                 self.status[s["id"]] = {"up": up, "why": "" if up else why, "ms": ms if ok else None, "fails": fails,
                                         "since": old["since"] if old and old["up"] == up else time.time()}
+                if span:
+                    self.mon.db.execute("INSERT INTO avail VALUES(?,?,?,?) ON CONFLICT(day,id) DO UPDATE SET ok=ok+excluded.ok, total=total+excluded.total",
+                                        (day, s["id"], span if up else 0, span))
+            self.count()
             self.mon.db.commit()
+
+    def count(self):
+        """Disponibilité sur 30 jours : {service: {pct, days: [[jour, %]]}}"""
+        since, out = time.strftime("%Y-%m-%d", time.localtime(time.time() - 29 * 86400)), {}
+        self.mon.db.execute("DELETE FROM avail WHERE day<?", (time.strftime("%Y-%m-%d", time.localtime(time.time() - 90 * 86400)),))
+        for r in self.mon.db.execute("SELECT * FROM avail WHERE day>=? ORDER BY day", (since,)):
+            o = out.setdefault(r["id"], {"ok": 0, "total": 0, "days": []})
+            o["ok"], o["total"] = o["ok"] + r["ok"], o["total"] + r["total"]
+            o["days"].append([r["day"], round(100 * r["ok"] / max(r["total"], 1), 2)])
+        self.avail = {i: {"pct": round(100 * o["ok"] / max(o["total"], 1), 2), "days": o["days"]} for i, o in out.items()}
 
     def loop(self):
         while True:

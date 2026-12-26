@@ -52,7 +52,7 @@ class Power:
             macs = list(m["report"].get("macs") or []) if m else [i]
             self.orders.pop(i, None)
             self.pending[i] = p = {"action": "on", "at": time.time(), "for": WAKE_TIME}
-            mon.event("power", f"Allumage de {mon.label(i)} demandé", i)
+            mon.event("power", f"{mon.label(i)} : allumage depuis le dashboard", i)
             threading.Thread(target=self.wake, args=(i, macs, p), daemon=True).start()
         elif action in ORDERS:
             if not m or not m["online"]:
@@ -62,7 +62,7 @@ class Power:
             now = time.time()
             self.orders[i] = {"action": action, "at": now}
             self.pending[i] = {"action": action, "at": now, "for": OFF_TIME if action == "off" else REBOOT_TIME}
-            mon.event("power", f"{ORDERS[action]} de {mon.label(i)} demandé", i)
+            mon.event("power", f"{mon.label(i)} : {ORDERS[action].lower()} depuis le dashboard", i)
         else:
             raise ValueError("action inconnue")
         mon.db.commit()

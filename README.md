@@ -5,7 +5,7 @@
 
 </p>
 
-> **Y-LAB** est mon homelab : un réseau personnel pour héberger mes projets de développement et pratiquer l'administration système et réseau. Il repose sur un serveur **HP EliteDesk 800 G3 Mini**, un **PC Gamer & IA** et un switch manageable **Tenda TEG2205D**, avec une **IA locale à la demande** : le PC Gamer & IA est éteint, le HP EliteDesk 800 G3 Mini l'allume quand une question arrive, puis il s'éteint tout seul. L'ensemble est surveillé par **Y-LAB Monitor**, mon tableau de bord en Python relié au switch, qui me prévient sur Discord en cas de panne.
+> **Y-LAB** est mon homelab : un réseau personnel pour héberger mes projets de développement et pratiquer l'administration système et réseau. Il repose sur un serveur **HP EliteDesk 800 G3 Mini**, un **PC Gamer & IA** et un switch manageable **Tenda TEG2205D**, avec une **IA locale à la demande** : le PC Gamer & IA est éteint, le HP EliteDesk 800 G3 Mini l'allume quand une question arrive, puis il s'éteint tout seul. L'ensemble est surveillé par **Y-LAB Monitor**, mon tableau de bord en Python relié au switch, qui sauvegarde mes données chaque nuit et me prévient sur Discord en cas de panne.
 
 **Visiter le homelab en 3D : [y-lab.yacineharrache.fr](https://y-lab.yacineharrache.fr/)**
 
@@ -18,6 +18,10 @@
 - [Matériel](#matériel)
 - [Consommation électrique](#consommation-électrique)
 - [Services hébergés sur le HP EliteDesk 800 G3 Mini](#services-hébergés-sur-le-hp-elitedesk-800-g3-mini)
+  - [Schéma des services](#schéma-des-services)
+  - [Installation des services](#installation-des-services)
+  - [Services à venir](#services-à-venir)
+- [Stockage](#stockage)
 - [Réseau](#réseau)
 - [IA locale à la demande](#ia-locale-à-la-demande)
   - [Fonctionnement](#fonctionnement)
@@ -30,8 +34,11 @@
   - [Conception](#conception)
   - [Détection d'un nouvel appareil](#détection-dun-nouvel-appareil)
   - [Mes services](#mes-services)
+  - [Internet](#internet)
+  - [Suivi des machines](#suivi-des-machines)
   - [Allumer et éteindre une machine](#allumer-et-éteindre-une-machine)
   - [Assistant IA](#assistant-ia)
+  - [Sauvegardes](#sauvegardes)
   - [Alertes Discord](#alertes-discord)
   - [Affichage sur le Stream Deck](#affichage-sur-le-stream-deck)
   - [Mesuré ou estimé](#mesuré-ou-estimé)
@@ -51,7 +58,7 @@
 
 [**y-lab.yacineharrache.fr**](https://y-lab.yacineharrache.fr/) présente le homelab en 3D. Le rack se démonte pièce par pièce au défilement, puis chaque machine peut être observée de près. Le site montre aussi le réseau, les services et une estimation de la consommation électrique.
 
-Il présente le homelab **complet**, avec les machines encore en cours d'installation.
+Il présente le homelab **complet**, avec les machines à venir.
 
 ---
 
@@ -63,9 +70,9 @@ Il présente le homelab **complet**, avec les machines encore en cours d'install
 | --- | --- | --- | --- | --- | --- |
 | **Switch Tenda TEG2205D** | – | Relie toutes les machines en filaire | `192.168.1.30` | Allumé en permanence | En service |
 | **Box Internet** | 1 | Accès à Internet et serveur DHCP | `192.168.1.1` | Allumée en permanence | En service |
-| **HP EliteDesk 800 G3 Mini** | 2 | Projets, dépôts Git, supervision et relais IA | `192.168.1.16` | Allumé en permanence | En service |
-| **Dell Wyse 3040** | 3 | DNS, surveillance des services et réveil du Lenovo | `192.168.1.17` | Allumé en permanence | En cours d'installation |
-| **Lenovo ThinkCentre M700 Tiny** | 4 | Labo Active Directory et sauvegardes sur le DAS | `192.168.1.18` | Allumé à la demande | En cours d'installation |
+| **HP EliteDesk 800 G3 Mini** | 2 | Projets, dépôts Git, fichiers, films, supervision et relais IA | `192.168.1.16` | Allumé en permanence | En service |
+| **Dell Wyse 3040** | 3 | DNS et surveillance des services | `192.168.1.17` | Allumé en permanence | À venir |
+| **Lenovo ThinkCentre M700 Tiny** | 4 | Labo Active Directory | `192.168.1.18` | Allumé à la demande | À venir |
 | **PC Gamer & IA** | 5 | Développement, jeux et IA locale | `192.168.1.21` | Allumé à la demande | En service |
 
 Le schéma ci-dessus montre les machines en service. Voici le homelab complet :
@@ -84,10 +91,10 @@ flowchart TB
     S -. "port 3" .- W
     S -. "port 4" .- L
     S -- "port 5" --- P
-    L -. "USB" .- D
+    H -- "USB" --- D
 ```
 
-En pointillés : en cours d'installation.
+En pointillés : à venir.
 
 > Dans les scripts et les commandes, remplacer `XX.XX.XX.XX` par l'adresse IP, `XX:XX:XX:XX:XX:XX` par l'adresse MAC et `USER` par le compte utilisateur.
 
@@ -102,10 +109,11 @@ En pointillés : en cours d'installation.
 | **Processeur** | Intel Core i5-6500 (4 cœurs) |
 | **Mémoire** | 8 Go DDR4 |
 | **Stockage** | SSD SATA 256 Go |
+| **Stockage externe** | DAS Cenmate 3 baies en USB, 3 disques de 1 To |
 | **Réseau** | Ethernet Gigabit et Wi-Fi |
 | **Système** | Debian 13 |
 
-### Dell Wyse 3040
+### Dell Wyse 3040 (à venir)
 
 | Élément | Détail |
 | --- | --- |
@@ -113,13 +121,13 @@ En pointillés : en cours d'installation.
 | **Mémoire** | 2 Go |
 | **Système** | Debian 13 |
 
-### Lenovo ThinkCentre M700 Tiny
+### Lenovo ThinkCentre M700 Tiny (à venir)
 
 | Élément | Détail |
 | --- | --- |
 | **Processeur** | Intel Core i3-6100T |
 | **Mémoire** | 16 Go |
-| **Stockage** | SSD, et DAS Cenmate 3 baies en USB (3 × 1 To, volume Btrfs de 2,8 To) |
+| **Stockage** | SSD |
 | **Système** | Proxmox VE |
 
 ### PC Gamer & IA
@@ -142,7 +150,7 @@ En pointillés : en cours d'installation.
 
 ### Rack imprimé en 3D
 
-Les trois mini-PC, le DAS, le switch et leurs alimentations tiennent dans un rack en **PLA** : 17 pièces qui s'emboîtent, sans une seule vis. Le PC Gamer & IA reste à l'extérieur.
+Le rack en **PLA** est conçu pour les trois mini-PC, le DAS, le switch et leurs alimentations : 17 pièces qui s'emboîtent, sans une seule vis. Le PC Gamer & IA reste à l'extérieur.
 
 ---
 
@@ -162,7 +170,7 @@ Seul le strict minimum reste allumé. Le reste est réveillé à la demande.
 | **À la demande** : 2,5 h de labo et 2 h d'IA par jour | **6,39 €** (32 kWh) |
 | **Tout allumé**, 24 h/24 | 17,39 € |
 
-Ces chiffres décrivent le homelab complet. Ce sont des estimations, à affiner au wattmètre, avec le Tarif Bleu EDF option Base à 0,2001 € TTC le kWh, hors abonnement. Le [site](https://y-lab.yacineharrache.fr/) permet de changer les durées d'utilisation.
+Ces chiffres décrivent le homelab complet, avec les machines à venir, et ont été calculés avec le DAS relié au Lenovo. Ce sont des estimations, à affiner au wattmètre, avec le Tarif Bleu EDF option Base à 0,2001 € TTC le kWh, hors abonnement. Le [site](https://y-lab.yacineharrache.fr/) permet de changer les durées d'utilisation.
 
 ---
 
@@ -175,23 +183,113 @@ Ces chiffres décrivent le homelab complet. Ce sont des estimations, à affiner 
 | [**Dev Studio**](https://dev-studio.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
 | [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
-| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, accès à tous les services et alertes Discord |
+| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, accès à tous les services, sauvegardes et alertes Discord |
 | **Tableau de bord** | Page d'accueil qui regroupe les accès à tous les services |
 | [**Open WebUI**](https://openwebui.com/) | Interface de discussion avec l'IA locale |
+| [**Vaultwarden**](https://github.com/dani-garcia/vaultwarden) | Gestionnaire de mots de passe |
+| [**Jellyfin**](https://jellyfin.org/) | Films et séries |
+| [**qBittorrent**](https://www.qbittorrent.org/) | Téléchargement de fichiers par BitTorrent |
+| [**FileBrowser Quantum**](https://filebrowserquantum.com/) | Mes fichiers dans le navigateur |
+| [**ONLYOFFICE Docs**](https://www.onlyoffice.com/) | Édition des documents Word, Excel et PowerPoint, depuis FileBrowser |
 | **Relais IA** | Allume le PC Gamer & IA quand une question arrive et transmet la réponse |
 
-### Prévus sur les machines en cours d'installation
+**Accès à distance** — [**Tailscale**](https://tailscale.com/) pour l'administration, et un [**tunnel Cloudflare**](https://developers.cloudflare.com/cloudflare-one/) réservé aux projets que je veux rendre publics. Vaultwarden, FileBrowser et ONLYOFFICE sont accessibles en HTTPS avec [**Tailscale Serve**](https://tailscale.com/kb/1312/serve), uniquement depuis mes appareils reliés au VPN.
+
+### Schéma des services
+
+Chaque installation a son propre conteneur Incus. FileBrowser et ONLYOFFICE partagent le même, car ils travaillent ensemble.
+
+```mermaid
+flowchart LR
+    A["Mes appareils"]
+    subgraph HP["HP EliteDesk 800 G3 Mini"]
+        T["Tailscale Serve<br/>HTTPS"]
+        subgraph C1["Conteneur Incus : coffre"]
+            V["Vaultwarden<br/>Docker"]
+        end
+        subgraph C2["Conteneur Incus : documents"]
+            F["FileBrowser Quantum<br/>systemd"]
+            O["ONLYOFFICE Docs<br/>Docker"]
+        end
+        subgraph C3["Conteneur Incus : jellyfin"]
+            J["Jellyfin<br/>paquet officiel"]
+        end
+        subgraph C4["Conteneur Incus : qbittorrent"]
+            Q["qBittorrent<br/>systemd"]
+        end
+        D[("Stockage mergerfs<br/>3 × 1 To")]
+    end
+    A -- "Tailscale" --> T
+    T --> V
+    T --> F
+    T --> O
+    A -- "réseau local" --> J
+    A -- "réseau local" --> Q
+    F <-- "secret JWT" --> O
+    F -- "lecture et écriture" --> D
+    J -- "lecture seule" --> D
+    Q -- "lecture et écriture" --> D
+    A -- "Samba" --> D
+```
+
+### Installation des services
+
+| Fichier | Rôle |
+| --- | --- |
+| [`coffre.sh`](./Scripts/Services/coffre.sh) | Installe Vaultwarden, puis ferme les inscriptions |
+| [`jellyfin.sh`](./Scripts/Services/jellyfin.sh) | Installe Jellyfin et lui donne accès aux films en lecture seule |
+| [`qbittorrent.sh`](./Scripts/Services/qbittorrent.sh) | Installe qBittorrent, après Jellyfin |
+| [`documents.sh`](./Scripts/Services/documents.sh) | Installe FileBrowser Quantum et ONLYOFFICE Docs, puis les relie |
+
+**Prérequis** — HP EliteDesk 800 G3 Mini sous Debian avec **Incus** et **Tailscale** (MagicDNS et certificats HTTPS activés), et le [stockage](#stockage) monté sur `/srv/stockage`.
+
+**1. Copier les scripts sur le HP EliteDesk 800 G3 Mini :**
+
+```bash
+scp -r Scripts/Services USER@XX.XX.XX.XX:services
+```
+
+**2. Sur le HP EliteDesk 800 G3 Mini**, avec le compte qui doit garder l'accès aux fichiers :
+
+```bash
+cd ~/services
+sudo bash coffre.sh
+sudo bash jellyfin.sh USER
+sudo bash qbittorrent.sh USER
+sudo bash documents.sh USER
+```
+
+Chaque script affiche l'adresse du service à la fin. `documents.sh` et `qbittorrent.sh` affichent aussi le mot de passe du compte `admin`, une seule fois. Si `jellyfin.sh` est relancé, relancer ensuite `qbittorrent.sh` pour lui rendre ses droits sur les dossiers.
+
+**3. Fermer les inscriptions de Vaultwarden**, dès que le compte est créé :
+
+```bash
+sudo bash coffre.sh fermer
+```
+
+Pour mettre à jour Vaultwarden, relancer aussi `sudo bash coffre.sh fermer`. Sans `fermer`, le script ouvre de nouveau les inscriptions.
+
+### Services à venir
 
 | Service | Machine | Rôle |
 | --- | --- | --- |
 | [**Pi-hole**](https://pi-hole.net/) | Dell Wyse 3040 | DNS et blocage des publicités |
 | [**Gatus**](https://gatus.io/) | Dell Wyse 3040 | Vérifie que chaque service répond |
-| **Réveil du Lenovo** | Dell Wyse 3040 | Allume le Lenovo quand le labo en a besoin |
-| [**Proxmox VE**](https://www.proxmox.com/) | Lenovo M700 Tiny | Machines virtuelles du labo |
-| **Active Directory** | Lenovo M700 Tiny | Deux contrôleurs de domaine et un client Windows 11 |
-| **Sauvegardes** | Lenovo M700 Tiny | Copie chaque nuit sur le DAS, et un disque gardé hors ligne |
+| [**Proxmox VE**](https://www.proxmox.com/) | Lenovo ThinkCentre M700 Tiny | Machines virtuelles du labo |
+| **Active Directory** | Lenovo ThinkCentre M700 Tiny | Deux contrôleurs de domaine et un client Windows 11 |
 
-**Accès à distance** — [**Tailscale**](https://tailscale.com/) pour l'administration, et un [**tunnel Cloudflare**](https://developers.cloudflare.com/cloudflare-one/) réservé aux projets que je veux rendre publics.
+---
+
+## Stockage
+
+Les 3 disques de 1 To du DAS sont réunis avec [**mergerfs**](https://trapexit.github.io/mergerfs/) : ils apparaissent comme un seul espace, partagé sur le réseau avec [**Samba**](https://www.samba.org/).
+
+| Dossier | Utilisé par |
+| --- | --- |
+| `/srv/stockage/media` | Jellyfin en lecture seule, et qBittorrent |
+| `/srv/stockage/documents` | FileBrowser et ONLYOFFICE |
+
+**Limite** — mergerfs n'apporte **aucune redondance**. Si un disque tombe en panne, les fichiers qui étaient dessus sont perdus. Les [sauvegardes](#sauvegardes) sont aussi sur un disque du DAS : elles protègent les ordinateurs, pas le DAS lui-même.
 
 ---
 
@@ -199,7 +297,7 @@ Ces chiffres décrivent le homelab complet. Ce sont des estimations, à affiner 
 
 Réseau `192.168.1.0/24`, masque `255.255.255.0`, passerelle `192.168.1.1`.
 
-**Adresses IP fixes** — elles sont réservées sur la box Internet avec des **baux DHCP statiques** : chaque adresse MAC reçoit toujours la même adresse IP, sans rien configurer sur les machines.
+**Adresses IP fixes** — elles sont réservées sur la Box Internet avec des **baux DHCP statiques** : chaque adresse MAC reçoit toujours la même adresse IP, sans rien configurer sur les machines.
 
 **Loop Guard** — activé sur le switch. Si un câble crée une boucle, le port concerné est bloqué au lieu de laisser tout le réseau saturer.
 
@@ -211,7 +309,7 @@ Configuration du switch en ligne de commande :
 
 ![Configuration du switch en ligne de commande](./Images/03-switch-cli.png)
 
-Test depuis le PC Gamer & IA : la box Internet, le HP EliteDesk 800 G3 Mini et le switch répondent au `ping`.
+Test depuis le PC Gamer & IA : la Box Internet, le HP EliteDesk 800 G3 Mini et le switch répondent au `ping`.
 
 ![Résultat des pings](./Images/04-test-ping.png)
 
@@ -339,7 +437,7 @@ Une fois le modèle chargé, l'IA écrit à environ **67 tokens par seconde**. L
 
 ## Supervision : Y-LAB Monitor
 
-**Y-LAB Monitor** est mon propre tableau de bord de supervision. Il montre en direct ce qui est branché sur le switch, l'état de chaque machine et de chaque service, et la consommation électrique estimée. Il répond aussi à mes questions avec l'IA locale et me prévient sur Discord en cas de panne. Je peux le consulter depuis le navigateur du PC Gamer & IA et sur mon Stream Deck.
+**Y-LAB Monitor** est mon propre tableau de bord de supervision. Il montre en direct ce qui est branché sur le switch, l'état de chaque machine et de chaque service, et la consommation électrique estimée. Il sauvegarde mes données chaque nuit, répond à mes questions avec l'IA locale et me prévient sur Discord en cas de panne. Je peux le consulter depuis le navigateur du PC Gamer & IA et sur mon Stream Deck.
 
 ![Y-LAB Monitor dans le navigateur](./Images/05-monitor-web.png)
 
@@ -374,6 +472,7 @@ flowchart LR
     M -- "résumé" --> K
     M -- "pannes" --> C["Discord"]
     M -- "questions" --> R["Relais IA"]
+    M -- "chaque nuit" --> B["Sauvegarde<br/>disque du DAS"]
 ```
 
 | Partie | Rôle |
@@ -383,7 +482,11 @@ flowchart LR
 | **Assistant** (`ia.py`) | Pose les questions à l'IA locale à travers le relais, avec un relevé de l'état du homelab |
 | **Alertes** (`alertes.py`) | Détecte les pannes et envoie les messages sur Discord |
 | **Alimentation** (`allumage.py`) | Allume les machines par Wake-on-LAN, les éteint et les redémarre |
-| **Agents** (`agent.py`, `agent.ps1`) | Installés sur chaque machine, ils envoient processeur, mémoire, disques, températures et réseau |
+| **Nuit** (`nuit.py`) | Lance les sauvegardes à 3 h et envoie le résumé à 8 h |
+| **Sauvegarde** (`sauvegarde.py`) | Service séparé qui écrit les versions sur le disque du DAS |
+| **Internet** (`internet.py`) | Mesure la connexion, les coupures et le débit |
+| **Tâches** (`taches.py`) | Transmet les ordres aux agents et suit leur résultat |
+| **Agents** (`agent.py`, `agent.ps1`) | Installés sur chaque machine, ils envoient leurs mesures et exécutent les ordres autorisés |
 | **Page web** (`web/index.html`) | Affiche le switch, ses câbles et les machines, en HTML, CSS et JavaScript sans framework |
 | **Stream Deck** | Affiche un résumé sur la page Homelab de mon projet [StreamDeck Python](https://github.com/yacinehrc/StreamDeck_Python) |
 
@@ -415,20 +518,39 @@ sequenceDiagram
 
 Au tout premier lancement, les appareils déjà branchés sont enregistrés sans alerte.
 
-Le port qui mène à la box Internet regroupe tous les appareils situés derrière elle, par exemple ceux en Wi-Fi. Ils ne déclenchent pas d'alerte, sauf si l'option est activée.
+Le port qui mène à la Box Internet regroupe tous les appareils situés derrière elle, par exemple ceux en Wi-Fi. Ils ne déclenchent pas d'alerte, sauf si l'option est activée.
 
 ### Mes services
 
-La barre de gauche regroupe les accès à tous mes services. Une pastille verte indique que le service répond, une rouge qu'il ne répond pas, avec la raison au survol. Tout se modifie dans la page : nom, adresse, logo et ordre.
+La barre de gauche contient trois menus dépliables : **Services**, **Sauvegardes** et **Internet**. Le titre ouvre la page, et une pastille rouge compte les problèmes.
+
+Une pastille verte indique que le service répond, une rouge qu'il ne répond pas, avec la raison au survol. Tout se modifie dans la page : nom, adresse, logo et ordre.
 
 Un service hébergé sur le serveur est ouvert avec l'adresse utilisée pour afficher le tableau de bord. Les liens fonctionnent donc chez moi comme par Tailscale.
+
+La page **Services** affiche la disponibilité de chaque service sur 30 jours et permet de redémarrer ceux qui sont autorisés. SSH et le réseau n'en font pas partie, pour ne pas perdre l'accès au serveur.
+
+### Internet
+
+La connexion est mesurée une fois par minute. La page montre le temps de réponse, les coupures et le débit, avec un test automatique chaque matin.
+
+### Suivi des machines
+
+La fiche d'une machine sous Linux affiche aussi :
+
+- les **mises à jour** Debian en attente, recherchées toutes les 6 heures et installées seulement après un clic
+- les **conteneurs Incus**, à démarrer, arrêter ou redémarrer
+- les **services** du système et leur état
+- les **connexions SSH** acceptées et refusées des dernières 24 heures
+
+La **consommation électrique** est détaillée mois par mois, avec un budget mensuel à définir.
 
 ### Allumer et éteindre une machine
 
 Chaque machine a un bouton d'alimentation sur sa carte : vert si elle est allumée, gris si elle est éteinte.
 
 - **Allumer** — le serveur envoie le signal Wake-on-LAN pendant 3 minutes, ou jusqu'à ce que la machine réponde. Elle doit être branchée en Ethernet
-- **Éteindre ou redémarrer** — après une confirmation, l'agent de la machine reçoit l'ordre en réponse à sa mesure suivante. Aucun port n'est ouvert sur les machines
+- **Éteindre ou redémarrer** — après une confirmation, l'agent de la machine reçoit l'ordre en réponse à sa mesure suivante. Aucun port n'est ouvert pour cela sur les machines
 - **Pas de fausse alerte** — une extinction demandée ici n'envoie rien sur Discord. Un redémarrage qui ne revient pas au bout de 7 minutes déclenche une alerte
 
 Le serveur du tableau de bord ne peut pas se rallumer lui-même.
@@ -441,6 +563,22 @@ Le bouton « Demander à l'IA » ouvre une discussion avec l'IA locale, à trave
 - **L'IA propose, je confirme** : elle peut suggérer d'ouvrir, d'ajouter ou de modifier un service, ou de renommer un appareil ou un port. Rien ne change sans un clic
 - **Actions limitées** : elle ne peut rien supprimer, redémarrer ou installer
 
+### Sauvegardes
+
+Chaque nuit à 3 h, les ordinateurs sont copiés l'un après l'autre sur un disque du DAS.
+
+| Ordinateur | Contenu |
+| --- | --- |
+| **HP EliteDesk 800 G3 Mini** | Sites, Gitea, bases MariaDB, conteneurs Incus (dont Vaultwarden) et réglages du système |
+| **PC Gamer & IA** | Dossiers choisis dans la page Sauvegardes |
+
+- **Versions** — la dernière de chaque jour sur 7 jours, puis de chaque semaine sur 4 semaines. Un fichier inchangé n'occupe la place qu'une fois
+- **PC éteint** — il est réveillé pour la sauvegarde, puis éteint à la fin si personne ne l'utilise. S'il ne répond pas, ce n'est pas compté comme un échec
+- **Fichiers protégés** — un ordinateur peut lire ses sauvegardes sur le réseau, mais pas les modifier. Les réglages, les bases MariaDB et les conteneurs sont réservés à l'administrateur
+- **Disque absent** — la sauvegarde est refusée si le disque n'est pas monté, pour ne pas remplir celui du système
+
+> La sauvegarde du PC Gamer & IA est développée, mais pas encore testée en conditions réelles.
+
 ### Alertes Discord
 
 Un message arrive sur Discord quand quelque chose tombe en panne, puis un autre quand c'est réparé, avec la durée de la panne.
@@ -449,10 +587,17 @@ Un message arrive sur Discord quand quelque chose tombe en panne, puis un autre 
 | --- | --- | --- |
 | **Service** | Il ne répond plus | ≈ 1 min |
 | **Machine toujours allumée** | Son agent ne répond plus | ≈ 1 min |
-| **Température critique** | Processeur et carte graphique 90 °C, NVMe 75 °C, disque 60 °C | ≈ 1 min |
+| **Température critique** | Processeur et carte graphique 90 °C, NVMe 75 °C, disque 50 °C (réglable) | ≈ 1 min |
+| **Disque fragile** | Il montre des signes de panne | ≈ 1 min |
 | **Disque presque plein** | 90 % | ≈ 1 min |
 | **Switch** | Il n'est plus lisible | ≈ 2 min |
 | **Relais IA** | Il ne répond plus | ≈ 2 min |
+| **Sauvegarde** | Elle a échoué ou elle est incomplète | À la fin de la sauvegarde |
+| **Internet** | Coupure de plus d'une minute | Au retour de la connexion |
+| **Appareil inconnu** | Il arrive pour la première fois sur le réseau | ≈ 1 min |
+| **Budget électricité** | 80 %, puis 100 % du budget du mois | ≈ 10 min |
+
+**Résumé du matin** — un message arrive à 8 h avec les sauvegardes, les pannes, Internet, l'état des machines et l'électricité de la veille. Il est préparé par le serveur, sans allumer le PC Gamer & IA.
 
 → **Alerter pour chaque machine éteinte écarté** — le PC Gamer & IA s'éteint exprès, j'aurais reçu un message à chaque fois.
 
@@ -495,6 +640,10 @@ Un wattmètre reste la référence : la valeur relevée peut être saisie à la 
 | [`ia.py`](./Scripts/Y-LAB-Monitor/ia.py) | Assistant relié à l'IA locale |
 | [`alertes.py`](./Scripts/Y-LAB-Monitor/alertes.py) | Alertes Discord |
 | [`allumage.py`](./Scripts/Y-LAB-Monitor/allumage.py) | Allumage, extinction et redémarrage des machines |
+| [`nuit.py`](./Scripts/Y-LAB-Monitor/nuit.py) | Sauvegardes de la nuit et résumé du matin |
+| [`sauvegarde.py`](./Scripts/Y-LAB-Monitor/sauvegarde.py) | Service de sauvegarde et gestion des versions |
+| [`internet.py`](./Scripts/Y-LAB-Monitor/internet.py) | Coupures et débit de la connexion |
+| [`taches.py`](./Scripts/Y-LAB-Monitor/taches.py) | Ordres envoyés aux agents |
 | [`agent.py`](./Scripts/Y-LAB-Monitor/agent.py) | Agent Linux |
 | [`agent.ps1`](./Scripts/Y-LAB-Monitor/agent.ps1) | Agent Windows |
 | [`install-serveur.sh`](./Scripts/Y-LAB-Monitor/install-serveur.sh) | Installe le serveur comme service systemd |
@@ -522,11 +671,11 @@ cd ~/ylab-monitor
 sudo bash install-serveur.sh
 ```
 
-Le script demande un mot de passe pour le tableau de bord, puis l'adresse IP et le mot de passe du switch. La page est ensuite disponible sur `http://XX.XX.XX.XX:8099`.
+Le script demande un mot de passe pour le tableau de bord, puis l'adresse IP et le mot de passe du switch, et le disque où mettre les sauvegardes. La page est ensuite disponible sur `http://XX.XX.XX.XX:8099`.
 
 **3. Ajouter une machine** — ouvrir sa fiche dans le tableau de bord, copier la commande Linux ou Windows affichée, puis la lancer sur la machine.
 
-**Mettre à jour** — copier la nouvelle version, puis relancer `sudo bash install-serveur.sh`. Les noms, les mots de passe et l'historique sont conservés.
+**Mettre à jour** — copier la nouvelle version, puis relancer `sudo bash install-serveur.sh`. Les noms, les mots de passe et l'historique sont conservés. Relancer aussi la commande d'installation de l'agent sur les autres machines.
 
 Suivre le serveur :
 
@@ -540,16 +689,21 @@ journalctl -u ylab-monitor -f
 
 | Mesure | Détail |
 | --- | --- |
-| **Aucun port ouvert** sur la box Internet | L'accès à distance passe uniquement par le VPN |
+| **Aucun port ouvert** sur la Box Internet | L'accès à distance passe uniquement par le VPN |
 | **Pare-feu du PC Gamer & IA** | Seul le HP EliteDesk 800 G3 Mini peut joindre Ollama |
 | **Relais filtré** | Il refuse les machines du réseau local et n'accepte que le HP EliteDesk 800 G3 Mini et ses conteneurs |
 | **Actions limitées** | Le relais bloque le téléchargement, la création et la suppression de modèles |
 | **Moindre privilège** | Le relais et Open WebUI tournent avec des comptes de service sans droits administrateur |
-| **Isolation** | Open WebUI est installé dans son propre conteneur |
+| **Isolation** | Open WebUI, Vaultwarden, Jellyfin, qBittorrent et l'ensemble FileBrowser et ONLYOFFICE ont chacun leur conteneur Incus, non privilégié |
+| **HTTPS privé** | Vaultwarden, FileBrowser et ONLYOFFICE passent par Tailscale Serve, jamais par Internet |
+| **Coffre fermé** | Les inscriptions et les invitations de Vaultwarden sont désactivées |
+| **Films en lecture seule** | Jellyfin ne peut ni modifier ni supprimer un fichier du stockage |
+| **Lien FileBrowser et ONLYOFFICE** | Protégé par un secret JWT, créé pendant l'installation |
 | **Switch en lecture seule** | Y-LAB Monitor se connecte et lit, il ne modifie aucun réglage |
 | **Tableau de bord protégé** | Mot de passe haché, blocage après 5 essais, jamais exposé sur Internet |
 | **Jetons séparés** | Les agents et le Stream Deck ont chacun leur jeton : celui du Stream Deck lit le résumé et nomme un appareil, rien de plus |
-| **Agent limité à deux ordres** | Éteindre et redémarrer, uniquement depuis le tableau de bord après connexion |
+| **Agent limité** | Il n'exécute qu'une liste fixe d'ordres, donnés depuis le tableau de bord après connexion |
+| **Sauvegardes protégées** | Elles appartiennent à l'administrateur, et chaque copie d'un ordinateur utilise un accès à usage unique |
 | **Lien Discord protégé** | Il reste sur le serveur et n'est jamais renvoyé à la page web |
 | **IA sans pouvoir direct** | Elle propose une action, qui n'est exécutée qu'après une confirmation |
 | **Secrets hors du dépôt** | Mots de passe, jetons, lien Discord et base de données restent sur le serveur, exclus par `.gitignore` |
@@ -569,15 +723,21 @@ journalctl -u ylab-monitor -f
 | Un appareil silencieux semblait débranché | Le switch oublie une adresse MAC après quelques minutes sans trafic | L'appareil est conservé tant que l'état de son câble ne change pas |
 | Chercher les adresses IP pouvait réveiller une machine éteinte | Le balayage envoie un paquet à chaque adresse | Les machines connues et éteintes sont ignorées |
 | Une alerte serait partie à chaque extinction du PC Gamer & IA | Il s'éteint volontairement après chaque utilisation de l'IA | Seules les machines cochées « toujours allumées » déclenchent une alerte |
+| Docker pouvait se bloquer dans un conteneur Incus | Le conteneur n'a pas tous les droits sur le réseau | Réseau `host` dans le conteneur et imbrication activée (`security.nesting`) |
+| Un conteneur non privilégié ne pouvait pas écrire sur le stockage | Ses identifiants sont décalés par rapport à ceux du serveur | Dossier donné à l'identifiant décalé du conteneur, avec un groupe commun |
+| Le bouton Fermer de FileBrowser couvrait la barre d'ONLYOFFICE | Les deux interfaces utilisent la même zone de l'écran | Bouton déplacé avec une feuille de style |
 
 ---
 
 ## Perspectives d'évolution
 
+Le HP EliteDesk 800 G3 Mini reste allumé en permanence sous Debian. Le Wyse et le Lenovo ne sont pas encore installés.
+
 - Réduire le temps de chargement du modèle avec un stockage plus rapide
 - Relier l'IA locale à mes propres applications
-- Mettre en service le Dell Wyse 3040 : Pi-hole, Gatus et réveil du Lenovo
-- Mettre en service le Lenovo M700 Tiny : Proxmox VE, labo Active Directory et sauvegardes sur le DAS
+- Ajouter un Dell Wyse 3040, allumé en permanence : Pi-hole et Gatus
+- Ajouter un Lenovo ThinkCentre M700 Tiny sous Proxmox VE, allumé à la demande : labo Active Directory
+- Tester la sauvegarde du PC Gamer & IA en conditions réelles
 - Mesurer la consommation réelle au wattmètre
 
 ---
@@ -611,6 +771,11 @@ Y-LAB/
     │   ├── installer-pc.ps1
     │   ├── lancer-ollama.ps1
     │   └── presence.ps1
+    ├── Services/
+    │   ├── coffre.sh
+    │   ├── documents.sh
+    │   ├── jellyfin.sh
+    │   └── qbittorrent.sh
     └── Y-LAB-Monitor/
         ├── Demarrer-Windows.bat
         ├── Installer-agent-Windows.bat
@@ -623,8 +788,12 @@ Y-LAB/
         ├── install-agent.ps1
         ├── install-agent.sh
         ├── install-serveur.sh
+        ├── internet.py
+        ├── nuit.py
+        ├── sauvegarde.py
         ├── server.py
         ├── services.py
+        ├── taches.py
         └── web/
             ├── favicon.ico
             ├── favicon.svg
@@ -642,9 +811,12 @@ Y-LAB/
 Ce projet me permet :
 - d'héberger mes projets de développement chez moi
 - d'administrer un serveur Linux et ses services
+- d'isoler mes services dans des conteneurs, avec Incus et Docker
+- de garder mes mots de passe, mes documents et mes films chez moi
 - de comprendre et configurer un réseau local
 - d'utiliser une IA locale sans laisser le PC Gamer & IA allumé en permanence
 - de superviser mon réseau avec un outil que j'ai conçu, et d'être prévenu en cas de panne
+- de sauvegarder mes données automatiquement chaque nuit
 - d'automatiser des tâches avec Bash, Python et PowerShell
 
 Y-LAB est appelé à évoluer : ce dépôt sera complété à chaque nouvelle étape.
