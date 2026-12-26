@@ -6,7 +6,7 @@
 Un fichier inchangé d'une nuit à l'autre n'occupe la place qu'une fois (lien physique). Les fichiers appartiennent
 à root : on les lit par le partage, mais un virus sur un PC ne peut ni les modifier ni les effacer.
 Le dashboard commande par 127.0.0.1 avec une clé. Les autres PC déposent leurs fichiers avec un accès à usage unique."""
-import datetime, grp, gzip, hmac, http.server, json, os, re, secrets, shutil, sqlite3, subprocess, sys, threading, time
+import datetime, grp, gzip, hmac, http.server, json, os, re, secrets, shutil, sqlite3, subprocess, threading, time
 from pathlib import Path
 
 CONF = Path(os.environ.get("YLAB_SAUVEGARDE", "/var/lib/ylab-sauvegarde/config.json"))
@@ -17,7 +17,9 @@ TMP = ".en-cours"
 SPARE = 0.05                    # part du disque toujours laissée libre
 IDLE = 900                      # un PC muet aussi longtemps : sauvegarde interrompue
 # Lisibles par le partage / réservés à root (mots de passe, clés)
-SHOWN = ["/var/www", "/home", "/srv", "/var/lib/gitea"]
+DOCS = Path("/srv/stockage/documents")
+COPIE = Path("/var/backups/ylab-documents")
+SHOWN = ["/var/www", "/home", str(DOCS), "/srv", "/var/lib/gitea"]
 SECRET = ["/etc", "/root", "/opt", "/usr/local", "/var/lib/ylab-monitor", "/var/lib/ylab-sauvegarde", "/var/lib/ia-reveil",
           "/var/lib/beszel*", "/var/lib/samba", "/var/spool/cron", "/var/lib/tailscale"]
 SKIP = [".cache/", "__pycache__/", "node_modules/.cache/", ".npm/_cacache/", "lost+found/", "*.db-wal", "*.db-shm",
@@ -215,6 +217,7 @@ def local(j):
             sqlite_copies(j, dst, who, src)
             os.chown(dst, 0, who)
             os.chmod(dst, 0o750 if who else 0o700)
+        documents(j, env)
         databases(j, env)
         vault(j, env)
         containers(j, env)
@@ -225,6 +228,56 @@ def local(j):
         j.fail(f"erreur du disque : {e.strerror or e}")
     except Exception as e:
         j.fail(f"{type(e).__name__} {e}")
+
+
+def count(d):
+    return sum(len(f) for _, _, f in os.walk(d))
+
+
+def documents(j, env):
+    """Deuxième copie des documents, sur le disque du système : elle survit à une panne du DAS."""
+    old = j.prev / "Fichiers" / DOCS.relative_to("/") if j.prev else None
+    if not DOCS.is_dir():
+        if COPIE.is_dir() or old and old.is_dir():
+            j.warn.append(f"documents : le dossier {DOCS} est introuvable")
+        return
+    j.step = "Documents, copie hors du DAS"
+    try:
+        n = count(DOCS)
+        COPIE.mkdir(parents=True, exist_ok=True)
+        os.chown(COPIE, 0, 0)
+        os.chmod(COPIE, 0o700)
+        tmp = COPIE / TMP
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        prev = max((p for p in COPIE.iterdir() if STAMP.fullmatch(p.name)), default=None)
+        before = count(prev) if prev else 0
+        if before >= 10 and n < before / 2:
+            j.warn.append(f"documents : {n} fichiers au lieu de {before}, vérifie les disques du DAS")
+        cmd = ["rsync", "-aHx", "--stats"] + ([f"--link-dest={prev}"] if prev else [])
+        dry = sh(cmd + ["-n", f"{DOCS}/", f"{tmp}/"], stdout=subprocess.PIPE, env=env)
+        m = re.search(r"Total transferred file size: ([\d,.]+)", dry.stdout.decode("utf-8", "replace"))
+        need, s = int(re.sub(r"\D", "", m[1])) if m else 0, os.statvfs(COPIE)
+        if need > (s.f_bavail - s.f_blocks * 0.15) * s.f_frsize:
+            j.warn.append(f"documents : pas assez de place sur le disque du système ({size(need)} à copier)")
+            return
+        r = sh(cmd + [f"{DOCS}/", f"{tmp}/"], stdout=subprocess.PIPE, env=env)
+        if r.returncode not in (0, 24):
+            shutil.rmtree(tmp, ignore_errors=True)
+            j.warn.append("documents, copie hors du DAS : " + r.stderr.decode("utf-8", "replace").strip()[-150:])
+            return
+        name = v = time.strftime("%Y-%m-%d %Hh%M", time.localtime(j.t0))
+        i = 2
+        while (COPIE / v).exists():
+            v, i = f"{name}-{i}", i + 1
+        os.sync()
+        tmp.rename(COPIE / v)
+        for x in expired([p.name for p in COPIE.iterdir()], j.days, j.weeks):
+            shutil.rmtree(COPIE / x, ignore_errors=True)
+        b = sum(os.lstat(os.path.join(t, f)).st_size for t, _, fs in os.walk(COPIE / v) for f in fs)
+        j.parts.append(["Documents, deuxième copie", b, f"{n} fichiers, hors du DAS"])
+    except OSError as e:
+        j.warn.append(f"documents, copie hors du DAS : {e.strerror or e}")
 
 
 def sqlite_copies(j, dst, gid, sources):

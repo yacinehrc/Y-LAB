@@ -10,7 +10,9 @@ if ! incus info "$NOM" >/dev/null 2>&1; then
   echo "== Creation du conteneur"
   incus launch images:debian/13 "$NOM" -c limits.memory=2GiB -c boot.autostart=true
 fi
-install -d -o "$1" -g "$GROUPE" -m 755 "$MEDIA" "$MEDIA/films" "$MEDIA/series"
+for d in "$MEDIA" "$MEDIA/films" "$MEDIA/series"; do
+  [ -d "$d" ] || install -d -o "$1" -g "$GROUPE" -m 755 "$d"
+done
 incus config device get "$NOM" media path >/dev/null 2>&1 || incus config device add "$NOM" media disk source="$MEDIA" path=/media readonly=true
 for _ in $(seq 30); do incus exec "$NOM" -- getent hosts repo.jellyfin.org >/dev/null 2>&1 && break; sleep 2; done
 
