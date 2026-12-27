@@ -17,6 +17,8 @@ ANIMS = {1: "Fixe", 2: "Sauts", 3: "Respiration", 4: "Scintillement", 5: "Arc-en
 SIMPLE = {1: 0, 2: 1, 3: 2, 13: 1, 14: 2}                 # lampes sans zones : fixe, saut ou fondu
 ZONED = {"46", "47", "51", "52", "53", "56", "61"}        # un seul de ces réglages suffit à reconnaître une barre à zones
 
+MAXZ = 20                                                 # Tuya découpe une barre en 20 zones au plus, quel que soit son nombre de LEDs
+
 
 class Erreur(ValueError):
     pass
@@ -39,6 +41,11 @@ def color(c, dim=100):
 # ------------------------------------------------------------------ formats Tuya
 def hsv_hex(c):
     return f"{c[0]:04x}{c[1] * 10:04x}{max(c[2] * 10, 10):04x}"
+
+
+def fit(zones, n=MAXZ):
+    """Ramène un dessin trop long à n zones."""
+    return zones if len(zones) <= n else [zones[i * len(zones) // n] for i in range(n)]
 
 
 def paint(zones, smooth):
@@ -91,7 +98,7 @@ def check_look(k, d):
         z = d.get("zones")
         if not isinstance(z, list) or not 1 <= len(z) <= 120:
             raise Erreur("zones invalides")
-        return {"zones": [None if x is None else color(x) for x in z], "smooth": bool(d.get("smooth"))}
+        return {"zones": fit([None if x is None else color(x) for x in z]), "smooth": bool(d.get("smooth"))}
     if k == "anim":
         c = d.get("colors")
         if not isinstance(c, list) or not 1 <= len(c) <= 8:
@@ -231,6 +238,8 @@ class Light:
                 if not self.want:
                     # Lecture fréquente quand le dashboard est ouvert, sinon rare. Après plusieurs échecs, on espace.
                     gap = 1 if sent else (8 if self.home.mon.clients else 60) if self.online else min(300, 10 * 2 ** min(self.tries, 5))
+                    if self.tries == 1:
+                        gap = 3                     # une seule réponse manquée : on vérifie avant de la dire injoignable
                     self.cond.wait(max(.05, gap - (time.time() - last)))
                 want, self.want = self.want, {}
             if not self.alive:
@@ -247,7 +256,7 @@ class Light:
                             if self.want:                    # une demande plus récente est arrivée
                                 break
                             self.ask(lambda d, v=v: d.set_value(k, v, nowait=True))
-                            time.sleep(.1)
+                            time.sleep(.15)
                             sent = True
                 if not want:
                     if sent:
@@ -263,7 +272,10 @@ class Light:
                 self.tries = 5
             except Exception as e:
                 self.close()
-                self.online, last, self.tries = False, time.time(), self.tries + 1
+                last, self.tries = time.time(), self.tries + 1
+                if self.online and self.tries > 1:
+                    print(f"[domotique] {self.cfg.get('name')} ne répond plus, dernier envoi : {self.cfg.get('last', {}).get('kind')}", flush=True)
+                self.online = self.online and self.tries < 2
                 self.error = str(e) if isinstance(e, Erreur) else f"erreur {type(e).__name__}"
                 if self.tries in (3, 9) and "refusée" not in self.error:       # son adresse a peut-être changé
                     self.home.forget_ip(self.id)
@@ -292,12 +304,11 @@ class Light:
         hsv = None
         if isinstance(col, str) and re.fullmatch(r"[0-9a-fA-F]{12}", col):
             hsv = [int(col[:4], 16) % 360, round(int(col[4:8], 16) / 10), round(int(col[8:], 16) / 10)]
-        n = d.get("53")
         return {"id": self.id, "name": c.get("name"), "online": self.online, "error": self.error, "ip": c.get("ip"), "found": bool(c.get("ip")),
                 "on": bool(d.get(power)), "mode": d.get("21"), "color": hsv,
                 "dim": round(d["22"] / 10) if isinstance(d.get("22"), int) else None, "warm": round(d["23"] / 10) if isinstance(d.get("23"), int) else None,
                 "can": {"color": "24" in d, "white": "22" in d, "warm": "23" in d, "zones": self.zoned(), "anim": "25" in d or self.zoned()},
-                "zones": clamp(c.get("count") or (n if isinstance(n, int) and 1 < n <= 120 else 20), 1, 120), "last": c.get("last"), "zonedSet": c.get("zoned")}
+                "zones": clamp(c.get("count") or MAXZ, 1, MAXZ), "last": c.get("last"), "zonedSet": c.get("zoned")}
 
 
 class Home:
@@ -306,6 +317,9 @@ class Home:
         self.cfg = mon.cfg.setdefault("domotique", {})
         self.devices = self.cfg.setdefault("devices", {})
         self.looks = json.loads(mon.kv("looks") or "[]")
+        for x in [x["data"] for x in self.looks] + [d["last"] for d in self.devices.values() if d.get("last")]:
+            if x.get("zones"):
+                x["zones"] = fit(x["zones"])
         self.lights = {i: Light(self, i) for i in self.devices}
 
     def save(self):
@@ -403,7 +417,7 @@ class Home:
             name, z = str(d.get("name") or "").strip()[:40], d.get("zoned")
             if not name:
                 raise Erreur("donne un nom à la lumière")
-            self.devices[l.id].update(name=name, count=clamp(d.get("count") or 20, 1, 120), zoned=z if isinstance(z, bool) else None)
+            self.devices[l.id].update(name=name, count=clamp(d.get("count") or MAXZ, 1, MAXZ), zoned=z if isinstance(z, bool) else None)
             self.save()
         elif op == "retry":
             l = self.light(d)
@@ -446,7 +460,8 @@ class Home:
         elif kind == "zones":
             if not can["zones"]:
                 raise Erreur("cette lumière n'a qu'une seule zone")
-            l.push({"20": True, "21": "colour", "_series": [["61", paint(x["zones"], x["smooth"])]]})
+            first, *more = paint(x["zones"], x["smooth"])
+            l.push({"20": True, "21": "colour", "61": first, "_series": [["61", more]]})
         else:
             l.push({"20": True, "21": "scene", **animation(x, l.dps if can["zones"] == bool(ZONED & set(l.dps)) else {**l.dps, "53": 0} if can["zones"] else {})})
         if kind != "color" or not d_same(l.cfg.get("last"), kind):

@@ -241,7 +241,7 @@ La page Domotique pilote ma barre LED **Battletron Smart Gaming Monitor Strip**,
 ![Page Domotique : couleur, luminosité et compositions de la barre LED](../../Images/08-monitor-domotique.png)
 
 - **Réglages** — allumer, éteindre, couleur, blanc et luminosité, selon ce que la lumière accepte
-- **Zones et animations** — elles sont développées, mais pas encore confirmées sur la vraie barre
+- **Zones et animations** — testées sur la vraie barre. Elle a 88 LEDs, mais se pilote en 20 zones au maximum
 - **Compositions** — des ambiances prêtes à l'emploi, et les miennes à garder
 - **État dans le menu** — point vert : allumée. Rouge : éteinte. Cercle vide : injoignable
 

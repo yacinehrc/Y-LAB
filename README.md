@@ -233,6 +233,7 @@ La sauvegarde du PC Gamer & IA n'est pas encore testée en conditions réelles.
 | Une alerte serait partie à chaque extinction du PC Gamer & IA | Il s'éteint volontairement après chaque utilisation de l'IA | Seules les machines cochées « toujours allumées » déclenchent une alerte |
 | L'application LSC ne donne pas la clé de la barre LED | Cette clé est nécessaire pour la commander sur le réseau local | Barre ajoutée dans Smart Life, puis clé récupérée une fois avec un projet développeur Tuya gratuit |
 | La barre LED devient injoignable quand le PC Gamer & IA s'éteint | Elle est alimentée par un port USB du PC Gamer & IA | Le tableau de bord l'affiche comme injoignable et explique pourquoi |
+| Modifier les zones rendait la barre LED injoignable | Le tableau de bord envoyait 88 zones, une par LED, alors que la barre en attend 20 | Dessin limité à 20 zones, et connexion revérifiée avant d'afficher une panne |
 | Docker pouvait se bloquer dans un conteneur Incus | Le conteneur n'a pas tous les droits sur le réseau | Réseau `host` dans le conteneur et imbrication activée (`security.nesting`) |
 | Un conteneur non privilégié ne pouvait pas écrire sur le stockage | Ses identifiants sont décalés par rapport à ceux du serveur | Dossier donné à l'identifiant décalé du conteneur, avec un groupe commun |
 | Le bouton Fermer de FileBrowser couvrait la barre d'ONLYOFFICE | Les deux interfaces utilisent la même zone de l'écran | Bouton déplacé avec une feuille de style |
