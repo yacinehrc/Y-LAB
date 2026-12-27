@@ -5,6 +5,7 @@ from pathlib import Path
 
 from alertes import Alerts
 from allumage import Power
+from domotique import Home
 from ia import Assistant, Parti, Refus
 from internet import Internet
 from nuit import Night
@@ -294,6 +295,7 @@ class Monitor:
         self.budget, self.fresh = float(self.kv("budget") or 0), {}
         self.pw, self.tasks, self.net = Power(self), Tasks(self), Internet(self)
         self.night = Night(self)
+        self.home = Home(self, save_config)
         self.alerts = Alerts(self, parts, save_config)
 
     def kv(self, k, v=None):
@@ -598,7 +600,7 @@ class Monitor:
                     "machines": {i: {"last": m["last"], "online": m["online"], "report": m["report"]}
                                  for i, m in self.machines.items()},
                     "notifyUplink": self.notify_uplink, "power": self.energy(),
-                    "services": self.services.public(), "alerts": self.alerts.public(), "pw": self.pw.public(), "tasks": self.tasks.public(), "net": self.net.public(), "night": self.night.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
+                    "services": self.services.public(), "alerts": self.alerts.public(), "pw": self.pw.public(), "tasks": self.tasks.public(), "net": self.net.public(), "night": self.night.public(), "home": self.home.public(), "ownIps": sorted(self.services.own), "logos": self.services.bundled,
                     "url": f"http://{self.my_ip}:{self.cfg['port']}", "token": self.cfg["token"]}
 
     def deck(self):
@@ -795,6 +797,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 path = "/api/device"
             if not deck and not self.session():
                 return self.reply(401, {"error": "connexion requise"})
+            if path == "/api/home":
+                out = mon.home.do(d)
+                mon.dirty.set()
+                return self.reply(200, out)
             if path == "/api/alerts/test":
                 mon.alerts.test()
                 mon.dirty.set()

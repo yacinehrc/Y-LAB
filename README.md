@@ -90,7 +90,7 @@ Tous les services tournent sur le HP EliteDesk 800 G3 Mini.
 | [**Dev Studio**](https://dev-studio.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
 | [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
-| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, accès à tous les services, sauvegardes et alertes Discord |
+| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, éclairage, accès à tous les services, sauvegardes et alertes Discord |
 | [**Open WebUI**](https://openwebui.com/) | Interface de discussion avec l'IA locale |
 | [**Vaultwarden**](https://github.com/dani-garcia/vaultwarden) | Gestionnaire de mots de passe |
 | [**Jellyfin**](https://jellyfin.org/) | Films et séries |
@@ -195,6 +195,7 @@ flowchart LR
     M -- "résumé" --> K
     M -- "pannes" --> C["Discord"]
     M -- "questions" --> R["Relais IA"]
+    M -- "commandes" --> L["Barre LED Wi-Fi"]
     M -- "chaque nuit" --> B["Sauvegarde<br/>DAS et SSD"]
 ```
 
@@ -204,11 +205,14 @@ flowchart LR
 
 - voir l'état des machines, des services et de la connexion Internet
 - allumer, éteindre et mettre à jour les machines
+- piloter l'éclairage du bureau
 - sauvegarder mes données chaque nuit, avec plusieurs versions
 - recevoir les pannes et un résumé du matin sur Discord
 - poser une question à l'IA locale sur l'état du homelab
 
 La sauvegarde du PC Gamer & IA n'est pas encore testée en conditions réelles.
+
+**Sources** — la page Domotique s'appuie sur [TinyTuya](https://github.com/jasonacox/tinytuya) et sur [tuya-lamp-local](https://github.com/kahel-soft/tuya-lamp-local), tous les deux sous licence MIT.
 
 **[Guide complet de Y-LAB Monitor](./Scripts/Y-LAB-Monitor/README.md)**
 
@@ -227,6 +231,8 @@ La sauvegarde du PC Gamer & IA n'est pas encore testée en conditions réelles.
 | Un appareil silencieux semblait débranché | Le switch oublie une adresse MAC après quelques minutes sans trafic | L'appareil est conservé tant que l'état de son câble ne change pas |
 | Chercher les adresses IP pouvait réveiller une machine éteinte | Le balayage envoie un paquet à chaque adresse | Les machines connues et éteintes sont ignorées |
 | Une alerte serait partie à chaque extinction du PC Gamer & IA | Il s'éteint volontairement après chaque utilisation de l'IA | Seules les machines cochées « toujours allumées » déclenchent une alerte |
+| L'application LSC ne donne pas la clé de la barre LED | Cette clé est nécessaire pour la commander sur le réseau local | Barre ajoutée dans Smart Life, puis clé récupérée une fois avec un projet développeur Tuya gratuit |
+| La barre LED devient injoignable quand le PC Gamer & IA s'éteint | Elle est alimentée par un port USB du PC Gamer & IA | Le tableau de bord l'affiche comme injoignable et explique pourquoi |
 | Docker pouvait se bloquer dans un conteneur Incus | Le conteneur n'a pas tous les droits sur le réseau | Réseau `host` dans le conteneur et imbrication activée (`security.nesting`) |
 | Un conteneur non privilégié ne pouvait pas écrire sur le stockage | Ses identifiants sont décalés par rapport à ceux du serveur | Dossier donné à l'identifiant décalé du conteneur, avec un groupe commun |
 | Le bouton Fermer de FileBrowser couvrait la barre d'ONLYOFFICE | Les deux interfaces utilisent la même zone de l'écran | Bouton déplacé avec une feuille de style |
@@ -252,6 +258,7 @@ La sauvegarde du PC Gamer & IA n'est pas encore testée en conditions réelles.
 | **Jetons séparés** | Les agents et le Stream Deck ont chacun leur jeton : celui du Stream Deck lit le résumé et nomme un appareil, rien de plus |
 | **Agent limité** | Il n'exécute qu'une liste fixe d'ordres, donnés depuis le tableau de bord après connexion |
 | **Sauvegardes protégées** | Elles appartiennent à l'administrateur, et chaque copie d'un ordinateur utilise un accès à usage unique |
+| **Clé de la barre LED** | Elle reste sur le serveur et n'est jamais envoyée à la page web. Les identifiants Tuya servent une fois et ne sont pas gardés |
 | **Lien Discord protégé** | Il reste sur le serveur et n'est jamais renvoyé à la page web |
 | **IA sans pouvoir direct** | Elle propose une action, qui n'est exécutée qu'après une confirmation |
 | **Secrets hors du dépôt** | Mots de passe, jetons, lien Discord et base de données restent sur le serveur, exclus par `.gitignore` |

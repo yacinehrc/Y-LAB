@@ -14,6 +14,7 @@ L'idée et le schéma général sont dans le [README principal](../../README.md#
 - [Allumer et éteindre une machine](#allumer-et-éteindre-une-machine)
 - [Assistant IA](#assistant-ia)
 - [Sauvegardes](#sauvegardes)
+- [Domotique](#domotique)
 - [Alertes Discord](#alertes-discord)
 - [Stream Deck](#stream-deck)
 - [Températures et électricité](#températures-et-électricité)
@@ -104,7 +105,7 @@ Le port qui mène à la Box Internet regroupe tous les appareils situés derriè
 
 ## Services
 
-La barre de gauche contient trois menus dépliables : **Services**, **Sauvegardes** et **Internet**. Le titre ouvre la page, le chevron déplie ou replie, et une pastille rouge compte les problèmes.
+La barre de gauche contient quatre menus dépliables : **Services**, **Sauvegardes**, **Internet** et **Domotique**. Le titre ouvre la page, le chevron déplie ou replie, et une pastille rouge compte les problèmes.
 
 - **État** — pastille verte : le service répond. Rouge : il ne répond pas, avec la raison au survol
 - **Modifier** — le crayon change le nom, l'adresse, le logo et l'ordre, ou supprime le service
@@ -233,6 +234,31 @@ sudo incus import "$S/Conteneurs/openwebui.tar.gz"
 
 ---
 
+## Domotique
+
+La page Domotique pilote ma barre LED **Battletron Smart Gaming Monitor Strip**, et les autres lumières **LSC Smart Connect** ou **Tuya**. Le serveur leur parle directement en Wi-Fi, sur le réseau local.
+
+![Page Domotique : couleur, luminosité et compositions de la barre LED](../../Images/08-monitor-domotique.png)
+
+- **Réglages** — allumer, éteindre, couleur, blanc et luminosité, selon ce que la lumière accepte
+- **Zones et animations** — elles sont développées, mais pas encore confirmées sur la vraie barre
+- **Compositions** — des ambiances prêtes à l'emploi, et les miennes à garder
+- **État dans le menu** — point vert : allumée. Rouge : éteinte. Cercle vide : injoignable
+
+**Relier une lumière** — l'application LSC ne donne pas la clé de la lumière. Le cloud Tuya sert seulement à la récupérer au départ :
+
+1. Ajouter la lumière dans l'application **Smart Life**, en Wi-Fi 2,4 GHz.
+2. Sur [platform.tuya.com](https://platform.tuya.com), créer un projet Cloud gratuit (Central Europe), puis lier le compte Smart Life : **Devices**, **Link App Account**.
+3. Dans la page Domotique, coller l'Access ID et l'Access Secret du projet. Ils servent une seule fois et ne sont pas gardés.
+
+![Projet Cloud Y - LAB sur la plateforme Tuya, avec le code du projet masqué](../../Images/09-tuya-projet.png)
+
+- **Clé locale** — elle reste dans `config.json`. Elle change si la lumière est rajoutée dans Smart Life : il faut alors la récupérer à nouveau
+- **Alimentation USB** — une lumière branchée sur un PC s'éteint avec lui
+- **Sources** — le chiffrement vient de [TinyTuya](https://github.com/jasonacox/tinytuya) 1.22.0 (MIT, dans `lib/`), avec le paquet Debian `python3-cryptography`. Le format des zones et des animations vient de [tuya-lamp-local](https://github.com/kahel-soft/tuya-lamp-local) (MIT)
+
+---
+
 ## Alertes Discord
 
 Un message arrive sur Discord quand quelque chose tombe en panne, puis un autre quand c'est réparé, avec la durée de la panne.
@@ -316,6 +342,8 @@ L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smart
 | [`sauvegarde.py`](./sauvegarde.py) | Service séparé qui écrit et gère les versions |
 | [`internet.py`](./internet.py) | Mesure la connexion, les coupures et le débit |
 | [`taches.py`](./taches.py) | Transmet les ordres aux agents et suit leur résultat |
+| [`domotique.py`](./domotique.py) | Pilote les lumières sur le réseau local |
+| [`lib/`](./lib) | Bibliothèque TinyTuya, avec sa licence |
 | [`agent.py`](./agent.py), [`agent.ps1`](./agent.ps1) | Agents Linux et Windows : envoient les mesures et exécutent les ordres autorisés |
 | [`install-serveur.sh`](./install-serveur.sh) | Installe le serveur comme service systemd |
 | [`install-agent.sh`](./install-agent.sh), [`install-agent.ps1`](./install-agent.ps1) | Installent l'agent sur Linux et sur Windows |
@@ -323,7 +351,7 @@ L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smart
 | [`Installer-agent-Windows.bat`](./Installer-agent-Windows.bat) | Lance l'installation de l'agent Windows |
 | [`web/`](./web) | Page web en HTML, CSS et JavaScript sans framework, police [Rubik](https://fonts.google.com/specimen/Rubik) et logos, avec leurs licences |
 
-Le serveur et l'agent Linux n'utilisent que la **bibliothèque standard de Python** : aucun module à installer avec `pip`.
+Le serveur et l'agent Linux utilisent la **bibliothèque standard de Python**. Seule la page Domotique a besoin de TinyTuya et de `python3-cryptography`, installés par le script : rien à ajouter avec `pip`.
 
 ---
 

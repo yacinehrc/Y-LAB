@@ -217,6 +217,8 @@ class Assistant:
                     L.append(f"  Mises à jour en attente : {u.get('count', 0)}, dont {u.get('security', 0)} de sécurité" + (". Redémarrage conseillé" if u.get("reboot") else ""))
                 if s:
                     L.append(f"  Connexions SSH refusées en 24 h : {s.get('failed', 0)}")
+            if st["home"]["lights"]:
+                L.append("\nLUMIÈRES : " + ", ".join(f"{x['name']} (" + ("allumée" if x["online"] and x["on"] else "éteinte" if x["online"] else "injoignable") + ")" for x in st["home"]["lights"]))
             nt, ng = st["net"], st["night"]
             L.append("\nINTERNET : " + ("COUPÉ en ce moment" if nt["cut"] else f"fonctionne, {nt['ms']} ms") + f", {len(nt['day']['cuts'])} coupure(s) en 24 h"
                      + (f". Dernier débit : {nt['speeds'][0]['down']:.0f} Mbit/s en réception" if nt["speeds"] else ""))

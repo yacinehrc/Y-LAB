@@ -2,15 +2,16 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Lance : sudo bash install-serveur.sh"; exit 1; }
 cd "$(dirname "$0")"
-apt-get install -y --no-install-recommends python3 iproute2 ieee-data curl rsync
+apt-get install -y --no-install-recommends python3 iproute2 ieee-data curl rsync python3-cryptography
 id ylab >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ylab
 # Garde une copie de la version sans services ni IA, pour pouvoir revenir en arrière.
 if [ -f /opt/ylab-monitor/server.py ] && [ ! -f /opt/ylab-monitor/ia.py ] && [ ! -e /opt/ylab-monitor.avant ]; then
   cp -a /opt/ylab-monitor /opt/ylab-monitor.avant
 fi
 mkdir -p /opt/ylab-monitor/web /var/lib/ylab-monitor
-cp server.py services.py ia.py alertes.py allumage.py taches.py nuit.py internet.py sauvegarde.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
+cp server.py services.py ia.py alertes.py allumage.py taches.py nuit.py internet.py domotique.py sauvegarde.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
 cp -r web/* /opt/ylab-monitor/web/
+rm -rf /opt/ylab-monitor/lib; cp -r lib /opt/ylab-monitor/
 [ -f /var/lib/ylab-monitor/config.json ] || YLAB_DATA=/var/lib/ylab-monitor python3 /opt/ylab-monitor/server.py setup
 
 # --- Sauvegardes : sur quel disque ? Demandé une seule fois.
