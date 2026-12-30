@@ -144,9 +144,14 @@ flowchart LR
 | --- | --- |
 | [**Gatus**](https://gatus.io/) | Vérifie que le HP EliteDesk 800 G3 Mini et ses services répondent |
 | [**FreshRSS**](https://freshrss.org/) | Ma veille technologique, en privé |
+| [**Dev Base Mini**](https://dev-base.yacineharrache.fr/#mini) | Ma version légère de Dev Base, pour déposer un site et le mettre en ligne |
 | [**Caddy**](https://caddyserver.com/) | Serveur web pour mes sites statiques, relié à son propre tunnel Cloudflare |
 
 **Pourquoi Gatus en plus de Y-LAB Monitor ?** Y-LAB Monitor tourne sur le HP EliteDesk 800 G3 Mini : si cette machine tombe en panne, il ne peut pas prévenir. Gatus tourne sur une autre machine : il me prévient sur Discord si le HP EliteDesk 800 G3 Mini ou Y-LAB Monitor ne répond plus.
+
+![Dev Base Mini : la zone de dépôt et la liste des sites](./Images/15-dev-base-mini-sites.png)
+
+**Pourquoi Dev Base Mini ?** Je développe un site sur Dev Base, puis je dépose sa version construite sur une petite machine allumée jour et nuit. [Présentation et captures](./Scripts/Dell-Wyse-3040/README.md#dev-base-mini)
 
 **Pourquoi héberger les sites à part ?** Pour séparer les sites publics de mes données. L'hébergement est prêt, mais mes sites sont encore sur le HP EliteDesk 800 G3 Mini.
 

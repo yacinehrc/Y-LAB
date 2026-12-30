@@ -72,6 +72,38 @@ Le lien et le jeton restent invisibles pendant la saisie.
 
 Les fichiers vont dans `/srv/sites/nom.domaine.fr`. Dans Cloudflare, relier le nom de domaine du tunnel à `http://localhost:8088`.
 
+## Dev Base Mini
+
+[**Dev Base Mini**](https://dev-base.yacineharrache.fr/#mini) est la version légère de Dev Base, que j'ai faite pour les machines peu puissantes comme le Dell Wyse 3040. Elle garde des sites en ligne, sans éditeur, sans Docker et sans base de données. Son code n'est pas dans ce dépôt.
+
+| Étape | Ce que je fais |
+| --- | --- |
+| 1 | Me connecter depuis le réseau local, avec un seul mot de passe |
+| 2 | Glisser le dossier du site construit, ou un `.zip` |
+| 3 | Choisir son adresse : le site est mis en ligne en HTTPS par un tunnel Cloudflare |
+
+**Ce qu'elle fait en plus** :
+
+- elle trouve seule le bon dossier à publier (`dist`, `build`…), jamais le code source
+- elle remplace un site d'un coup, sans coupure
+- elle affiche le bouton « Ouvrir » seulement quand le site répond vraiment par Internet
+
+**Sécurité** :
+
+- le panneau s'ouvre depuis le réseau local ou Tailscale, jamais depuis Internet
+- le tunnel ne mène qu'au serveur des sites, qui n'écoute que sur la machine elle-même
+- après 5 mots de passe faux, il faut attendre 15 minutes
+
+Les adresses des captures sont des exemples.
+
+| Connexion | Déposer un site |
+| --- | --- |
+| ![Page de connexion avec un mot de passe](../../Images/16-dev-base-mini-connexion.png) | ![Dépôt d'un dossier et choix de l'adresse du site](../../Images/17-dev-base-mini-depot.png) |
+| **Réglages** | **Thème sombre** |
+| ![Réglages : Cloudflare, tunnel et mot de passe](../../Images/18-dev-base-mini-reglages.png) | ![La liste des sites en thème sombre](../../Images/19-dev-base-mini-sombre.png) |
+
+<img src="../../Images/20-dev-base-mini-telephone.png" alt="Dev Base Mini sur téléphone, en thème sombre" width="280">
+
 ## Mises à jour
 
 Les scripts activent les mises à jour automatiques de Debian et de `cloudflared`. Les versions de Gatus et de FreshRSS sont fixées dans les scripts : changer le numéro, puis relancer le script. Les données sont gardées.
