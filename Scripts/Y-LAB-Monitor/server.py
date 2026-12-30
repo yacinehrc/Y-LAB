@@ -263,6 +263,7 @@ class Monitor:
             CREATE TABLE IF NOT EXISTS events(ts REAL, kind TEXT, mac TEXT, text TEXT);
             CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, expires REAL);
             CREATE TABLE IF NOT EXISTS energy(day TEXT, id TEXT, wh REAL, PRIMARY KEY(day, id));
+            CREATE TABLE IF NOT EXISTS plugs(day TEXT, id TEXT, wh REAL, PRIMARY KEY(day, id));
             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);""")
         self.db.row_factory = sqlite3.Row
         have = [r["name"] for r in self.db.execute("PRAGMA table_info(devices)")]
@@ -271,6 +272,7 @@ class Monitor:
                 self.db.execute(f"ALTER TABLE devices ADD COLUMN {col} {typ}")
         self.price = float(self.kv("price") or PRICE)
         self.switch_watts = float(self.kv("switch_watts") or SWITCH_WATTS)
+        self.plug_wh = {}
         self.wh, self.energy_at, self.energy_saved = {}, time.time(), time.time()
         self.devices = {r["mac"]: dict(r) for r in self.db.execute("SELECT * FROM devices")}
         self.machines = {r["id"]: {"last": r["last"], "report": json.loads(r["report"]), "online": False}
@@ -456,6 +458,13 @@ class Monitor:
             mid = self.machine_of(mac) or mac
             if d.get("watts") is not None and (mac in self.present or mid in items):
                 items[mid] = {**items.get(mid, {}), "w": d["watts"], "kind": "saisie"}
+        # Une prise mesure tout ce qui est branché dessus : sa mesure remplace les estimations de ces appareils.
+        for i, name, w, feeds in self.home.meters():
+            if feeds is not None:
+                for x in feeds:
+                    if x in items:
+                        items[x]["in"] = "plug:" + i
+                items["plug:" + i] = {"w": w, "kind": "mesure", "name": name}
         return items
 
     def energy_tick(self):
@@ -463,14 +472,23 @@ class Monitor:
         hours = min(max(now - self.energy_at, 0), 60) / 3600
         self.energy_at, items = now, self.power()
         for i, p in items.items():
-            self.wh[day, i] = self.wh.get((day, i), 0) + p["w"] * hours
+            if "in" not in p:
+                self.wh[day, i] = self.wh.get((day, i), 0) + p["w"] * hours
+        plugs = self.home.meters()
+        for i, _, w, _ in plugs:
+            self.plug_wh[day, i] = self.plug_wh.get((day, i), 0) + w * hours
         if now - self.energy_saved > 60:
             self.energy_saved = now
             for (d, i), wh in self.wh.items():
                 self.db.execute("INSERT INTO energy VALUES(?,?,?) ON CONFLICT(day,id) DO UPDATE SET wh=wh+excluded.wh", (d, i, wh))
             self.wh = {}
+            for (d, i), wh in self.plug_wh.items():
+                self.db.execute("INSERT INTO plugs VALUES(?,?,?) ON CONFLICT(day,id) DO UPDATE SET wh=wh+excluded.wh", (d, i, wh))
+            self.plug_wh = {}
+            for i, _, w, _ in plugs:
+                self.db.execute("INSERT INTO samples VALUES(?,?,NULL,NULL,NULL,?)", ("plug:" + i, now, w))
             if items:
-                self.db.execute("INSERT INTO samples VALUES('total',?,NULL,NULL,NULL,?)", (now, sum(p["w"] for p in items.values())))
+                self.db.execute("INSERT INTO samples VALUES('total',?,NULL,NULL,NULL,?)", (now, sum(p["w"] for p in items.values() if "in" not in p)))
 
     def energy(self):
         def total(prefix):
@@ -488,7 +506,7 @@ class Monitor:
         prev = f"{now.tm_year - (now.tm_mon == 1)}-{(now.tm_mon - 2) % 12 + 1:02}"
         same = self.db.execute("SELECT SUM(wh) FROM energy WHERE day LIKE ? AND day<=?", (prev + "%", f"{prev}-{now.tm_mday:02}")).fetchone()[0] or 0
         return {"months": months, "prevSame": same, "budget": self.budget, "day": now.tm_mday + now.tm_hour / 24, "days": calendar.monthrange(now.tm_year, now.tm_mon)[1],
-                "total": sum(p["w"] for p in items.values()), "items": items, "price": self.price,
+                "total": sum(p["w"] for p in items.values() if "in" not in p), "items": items, "price": self.price,
                 "defaultPrice": self.price == PRICE, "switchWatts": self.switch_watts,
                 "today": total(time.strftime("%Y-%m-%d")), "month": total(time.strftime("%Y-%m"))}
 
@@ -571,6 +589,15 @@ class Monitor:
         return {"step": step, "now": time.time(), "rows": [
             [round(r["t"])] + [None if r[k] is None else round(r[k], 1) for k in ("cpu", "mem", "temp", "watts")]
             for r in rows]}
+
+    def plugs_history(self, seconds=86400):
+        """Puissance de toutes les prises additionnées."""
+        ids, step = ["plug:" + i for i, l in self.home.lights.items() if l.plug], seconds / 240
+        with self.lock:
+            rows = self.db.execute(
+                f"SELECT t, SUM(w) FROM (SELECT CAST(ts/? AS INT)*? AS t, AVG(watts) w FROM samples WHERE ts>? AND id IN ({','.join('?' * len(ids))}) GROUP BY 1, id) GROUP BY t ORDER BY t",
+                (step, step, time.time() - seconds, *ids)).fetchall()
+        return {"step": step, "now": time.time(), "rows": [[round(t), None, None, None, round(w, 1)] for t, w in rows if w is not None]}
 
     def state(self):
         with self.lock:
@@ -745,9 +772,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/api/net/history":
                 with self.mon.lock:
                     return self.reply(200, self.mon.net.history(min(max(int(query.partition("s=")[2] or 86400), 3600), 30 * 86400)))
+            if path == "/api/conso":
+                return self.reply(200, {**self.mon.home.usage(), "power": self.mon.plugs_history()})
             if path == "/api/history":
                 q = dict(x.split("=", 1) for x in query.split("&") if "=" in x)
-                return self.reply(200, self.mon.history("total" if q.get("id") == "total" else norm_mac(q.get("id", "").replace("%3A", ":")),
+                return self.reply(200, self.mon.history(q["id"].replace("%3A", ":") if re.fullmatch(r"total|plug(:|%3A)\w{10,40}", q.get("id", "")) else norm_mac(q.get("id", "").replace("%3A", ":")),
                                                         int(q.get("s", 3600))))
             self.reply(404, {"error": "inconnu"})
         except ValueError as e:

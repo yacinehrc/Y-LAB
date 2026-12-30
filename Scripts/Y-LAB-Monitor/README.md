@@ -106,7 +106,7 @@ Le port qui mène à la Box Internet regroupe tous les appareils situés derriè
 
 ## Services
 
-La barre de gauche contient quatre menus dépliables : **Services**, **Sauvegardes**, **Internet** et **Domotique**. Le titre ouvre la page, le chevron déplie ou replie, et une pastille rouge compte les problèmes.
+La barre de gauche contient cinq menus dépliables : **Services**, **Sauvegardes**, **Internet**, **Domotique** et **Consommation**. Le titre ouvre la page, le chevron déplie ou replie, et une pastille rouge compte les problèmes.
 
 - **État** — pastille verte : le service répond. Rouge : il ne répond pas, avec la raison au survol
 - **Modifier** — le crayon change le nom, l'adresse, le logo et l'ordre, ou supprime le service
@@ -121,7 +121,7 @@ La liste de départ (Cockpit, Dev Studio, Gitea, Beszel, Incus, Open WebUI) n'es
 
 ## Internet
 
-La connexion est mesurée une fois par minute. La page montre le temps de réponse, les coupures et le débit. Un test de débit part chaque matin à l'heure du résumé : jusqu'à 350 Mo, chez Cloudflare.
+La connexion est mesurée une fois par minute. La page montre le temps de réponse, les coupures et le débit. Un test de débit part chaque jour à l'heure du résumé : jusqu'à 350 Mo, chez Cloudflare.
 
 ---
 
@@ -187,7 +187,7 @@ Pour un autre modèle ou une autre adresse de relais, ajouter dans `/var/lib/yla
 
 ## Sauvegardes
 
-Chaque nuit à 3 h, les ordinateurs sont copiés l'un après l'autre sur un disque du DAS, dans `Sauvegarde/<ordinateur>/<date>/`.
+Chaque soir à 19 h 30, les ordinateurs sont copiés l'un après l'autre sur un disque du DAS, dans `Sauvegarde/<ordinateur>/<date>/`.
 
 | HP EliteDesk 800 G3 Mini | Copié ? |
 | --- | --- |
@@ -254,6 +254,24 @@ La page Domotique pilote ma barre LED **Battletron Smart Gaming Monitor Strip**,
 
 ![Projet Cloud Y - LAB sur la plateforme Tuya, avec le code du projet masqué](../../Images/09-tuya-projet.png)
 
+**Consommation** — ce menu additionne toutes les prises connectées :
+
+![Menu Consommation : watts en direct, kWh et coût des deux prises](../../Images/10-monitor-consommation.png)
+
+> Capture du premier jour de mesure, le 30 décembre 2026 : les totaux du mois et de l'année ne comptent que quelques heures.
+
+- **En direct** — watts, coût par heure, projection par jour, mois et an, courbe des dernières 24 heures
+- **Par jour, par mois, par an** — kWh et coût mesurés, barres par prise, estimation d'après la moyenne des jours complets
+- **Limite** — seul ce qui est branché sur les prises est compté, pendant que le serveur est allumé
+
+**Prises connectées** — les prises LSC avec suivi de consommation s'ajoutent de la même façon :
+
+- **Mesure** — watts, volts et ampères en direct, kWh et coût du jour et du mois, courbe des dernières 24 heures
+- **Budget** — la mesure remplace les estimations des appareils cochés dans les réglages de la prise
+- **Verrou** — une nouvelle prise ne peut pas être coupée. Le verrou est obligatoire si le serveur est branché dessus
+- **Coupure** — sans verrou, elle reste refusée si un ordinateur coché est allumé ou pendant une sauvegarde
+- **État** — mesure vérifiée sur mes deux prises LSC (version Matter). La coupure n'a été testée qu'avec des prises simulées, et les ampoules qu'avec des ampoules simulées
+
 - **Clé locale** — elle reste dans `config.json`. Elle change si la lumière est rajoutée dans Smart Life : il faut alors la récupérer à nouveau
 - **Alimentation USB** — une lumière branchée sur un PC s'éteint avec lui
 - **Sources** — le chiffrement vient de [TinyTuya](https://github.com/jasonacox/tinytuya) 1.22.0 (MIT, dans `lib/`), avec le paquet Debian `python3-cryptography`. Le format des zones et des animations vient de [tuya-lamp-local](https://github.com/kahel-soft/tuya-lamp-local) (MIT)
@@ -278,7 +296,7 @@ Un message arrive sur Discord quand quelque chose tombe en panne, puis un autre 
 | **Appareil inconnu** | Il arrive pour la première fois sur le réseau | ≈ 1 min |
 | **Budget électricité** | 80 %, puis 100 % du budget du mois | ≈ 10 min |
 
-**Résumé du matin** — un message arrive à 8 h avec les sauvegardes, les pannes, Internet, l'état des machines et l'électricité de la veille. Il est préparé par le serveur, sans allumer le PC Gamer & IA.
+**Résumé quotidien** — un message arrive à 21 h avec les sauvegardes, les pannes, Internet, l'état des machines et l'électricité de la veille. Il est préparé par le serveur, sans allumer le PC Gamer & IA.
 
 → **Alerter pour chaque machine éteinte écarté** — le PC Gamer & IA s'éteint exprès, j'aurais reçu un message à chaque fois.
 
@@ -323,6 +341,7 @@ L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smart
 | --- | --- |
 | Processeur (Intel, AMD) et carte NVIDIA | Mesurée quand le matériel le permet |
 | Reste de la machine | Estimée : carte mère, disques et pertes de l'alimentation |
+| Appareils branchés sur une prise connectée | Mesurée par la prise. Cette vraie mesure remplace les estimations des appareils cochés |
 
 - **Wattmètre** — il reste la référence : la valeur saisie avec « Modifier » remplace l'estimation. C'est aussi la façon de compter la box ou la TV
 - **Prix** — par défaut 0,2001 €/kWh, Tarif Bleu EDF Base 3 ou 6 kVA, TTC, depuis le 1er août 2026. « Régler le tarif » le change. L'abonnement n'est pas inclus
@@ -339,7 +358,7 @@ L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smart
 | [`ia.py`](./ia.py) | Pose les questions à l'IA locale à travers le relais |
 | [`alertes.py`](./alertes.py) | Détecte les pannes et envoie les messages sur Discord |
 | [`allumage.py`](./allumage.py) | Allume les machines par Wake-on-LAN, les éteint et les redémarre |
-| [`nuit.py`](./nuit.py) | Lance les sauvegardes à 3 h et envoie le résumé à 8 h |
+| [`nuit.py`](./nuit.py) | Lance les sauvegardes et envoie le résumé, aux heures choisies dans la page Sauvegardes (3 h et 8 h au départ) |
 | [`sauvegarde.py`](./sauvegarde.py) | Service séparé qui écrit et gère les versions |
 | [`internet.py`](./internet.py) | Mesure la connexion, les coupures et le débit |
 | [`taches.py`](./taches.py) | Transmet les ordres aux agents et suit leur résultat |
@@ -374,6 +393,7 @@ Le serveur et l'agent Linux utilisent la **bibliothèque standard de Python**. S
 | Un appareil silencieux semblait débranché | Le switch oublie une adresse MAC après quelques minutes sans trafic | L'appareil est conservé tant que l'état de son câble ne change pas |
 | Chercher les adresses IP pouvait réveiller une machine éteinte | Le balayage envoie un paquet à chaque adresse | Les machines connues et éteintes sont ignorées |
 | L'application LSC ne donne pas la clé de la barre LED | Cette clé est nécessaire pour la commander sur le réseau local | Barre ajoutée dans Smart Life, puis clé récupérée une fois avec un projet développeur Tuya gratuit |
+| La page du tableau de bord remontait toute seule | À chaque mise à jour, le dernier bouton cliqué redevenait actif et le navigateur défilait jusqu'à lui | Le bouton reste actif, mais sans faire défiler la page |
 | La barre LED devient injoignable quand le PC Gamer & IA s'éteint | Elle est alimentée par un port USB du PC Gamer & IA | Le tableau de bord l'affiche comme injoignable et explique pourquoi |
 | Modifier les zones rendait la barre LED injoignable | Le tableau de bord envoyait 88 zones, une par LED, alors que la barre en attend 20 | Dessin limité à 20 zones, et connexion revérifiée avant d'afficher une panne |
 

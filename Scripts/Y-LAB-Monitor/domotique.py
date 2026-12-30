@@ -1,4 +1,4 @@
-"""Lumières LSC Smart Connect / Tuya, pilotées directement sur le réseau local.
+"""Lumières et prises LSC Smart Connect / Tuya, pilotées directement sur le réseau local.
 
 La clé de chaque appareil est lue une seule fois chez Tuya, avec un compte développeur gratuit. Ensuite, plus rien
 ne passe par Internet. Le chiffrement vient de TinyTuya (lib/, MIT) ; le format des zones et des animations a été
@@ -140,7 +140,7 @@ def cloud_devices(key, secret, region):
         row = r.get("last_row_key") or ""
         if not r.get("has_more") or not row:
             break
-    return [{"id": x["id"], "name": x.get("name") or x.get("product_name") or "Lumière", "key": x["local_key"], "category": x.get("category", "")}
+    return [{"id": x["id"], "name": x.get("name") or x.get("product_name") or "Appareil", "key": x["local_key"], "category": x.get("category", "")}
             for x in out if x.get("id") and x.get("local_key") and not x.get("sub")]
 
 
@@ -150,6 +150,7 @@ class Light:
         self.home, self.id = home, i
         self.want, self.cond, self.alive = {}, threading.Condition(), True
         self.dps, self.online, self.error, self.dev, self.seen, self.tries = {}, False, "", None, 0, 0
+        self.mute, self.refused, self.read, self.cut = False, 0, 0, False
         threading.Thread(target=self.loop, daemon=True).start()
 
     @property
@@ -195,15 +196,38 @@ class Light:
 
     def drain(self):
         """Vide les réponses aux commandes envoyées sans attendre, sinon elles passeraient pour l'état actuel."""
+        got = {}
         if self.dev:
             self.dev.set_socketTimeout(.25)
             try:
                 for _ in range(80):
                     r = self.dev.receive()
                     if not r or r.get("Err"):
+                        self.cut = bool(r)          # l'appareil a raccroché
                         break
+                    got.update(r.get("dps") or {})
             finally:
                 self.dev and self.dev.set_socketTimeout(4)
+        return got
+
+    def measure(self):
+        """Une prise ne rafraîchit ses watts que si on le demande. Certaines raccrochent à cette demande : on s'en passe alors."""
+        try:
+            if not self.dev:
+                self.dev = self.link()
+            self.dev.updatedps([18, 19, 20], nowait=True)
+            self.dps.update({str(k): v for k, v in self.drain().items()})
+        except OSError:
+            self.close()
+        dev = self.dev
+        r = dev.status() if dev else None
+        if isinstance(r, dict) and r.get("dps"):
+            self.dps.update({str(k): v for k, v in r["dps"].items()})
+            self.refused = self.refused + 1 if self.cut else 0
+            self.mute = self.refused > 2            # elle répond, mais raccroche à chaque demande de mesure
+            return True
+        self.close()
+        return False
 
     def close(self):
         try:
@@ -216,9 +240,14 @@ class Light:
         """Cherche l'adresse et la version du protocole de l'appareil sur le réseau."""
         import tinytuya
         with self.home.scan:                        # une recherche à la fois
-            for ip, x in (self.home.announced() or {}).items():
-                if x.get("gwId") == self.id and x.get("version"):
-                    return self.home.remember(self.id, ip, float(x["version"]))
+            heard = self.home.heard                 # plusieurs appareils ajoutés d'un coup : une seule écoute suffit
+            if self.id not in heard or time.time() - heard[self.id][2] > 60:
+                for ip, x in (self.home.announced() or {}).items():
+                    if x.get("gwId") and x.get("version"):
+                        heard[x["gwId"]] = (ip, float(x["version"]), time.time())
+            ip, version, at = heard.pop(self.id, (None, None, 0))
+            if ip and time.time() - at < 60:
+                return self.home.remember(self.id, ip, version)
             fixed = self.cfg.get("ip")
             taken = {c.get("ip") for i, c in self.home.devices.items() if i != self.id}
             around = {fixed} if fixed else self.home.listening() - taken
@@ -237,7 +266,7 @@ class Light:
             with self.cond:
                 if not self.want:
                     # Lecture fréquente quand le dashboard est ouvert, sinon rare. Après plusieurs échecs, on espace.
-                    gap = 1 if sent else (8 if self.home.mon.clients else 60) if self.online else min(300, 10 * 2 ** min(self.tries, 5))
+                    gap = 1 if sent else (5 if self.home.mon.clients else 10) if self.online and self.plug else (8 if self.home.mon.clients else 60) if self.online else min(300, 10 * 2 ** min(self.tries, 5))
                     if self.tries == 1:
                         gap = 3                     # une seule réponse manquée : on vérifie avant de la dire injoignable
                     self.cond.wait(max(.05, gap - (time.time() - last)))
@@ -262,9 +291,19 @@ class Light:
                     if sent:
                         self.drain()
                         sent = False
-                    r = self.ask(lambda d: d.status())
-                    if isinstance(r, dict) and r.get("dps"):
-                        self.dps.update({str(k): v for k, v in r["dps"].items()})
+                    fresh = self.plug and not self.mute
+                    if not (fresh and self.measure()):
+                        r = self.ask(lambda d: d.status())
+                        if fresh:                   # elle répond sans la demande, mais pas avec
+                            self.refused += 1
+                            self.mute = self.refused > 2
+                        if isinstance(r, dict) and r.get("dps"):
+                            self.dps.update({str(k): v for k, v in r["dps"].items()})
+                    self.read = time.time()
+                    if not self.plug and is_plug(self.dps):
+                        self.home.is_plug(self.id)
+                    if self.plug and not self.seen:
+                        print(f"[domotique] {self.cfg.get('name')} est une prise, valeurs reçues : {json.dumps(self.dps)[:400]}", flush=True)
                     last = time.time()
                 self.online, self.error, self.seen, self.tries = True, "", time.time(), 0
             except ImportError as e:
@@ -293,27 +332,91 @@ class Light:
             self.cond.notify()
 
     # -- lecture
+    @property
+    def plug(self):
+        return bool(self.cfg.get("plug"))
+
+    def on(self):
+        d = self.dps
+        return bool(d.get("1" if self.plug or "20" not in d and "1" in d else "20"))
+
+    def meter(self):
+        """(watts, volts, ampères) mesurés, ou None. Une vieille mesure ne compte pas."""
+        w, v, a = (self.dps.get(k) for k in ("19", "20", "18"))
+        num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)
+        if not self.plug or not self.online or time.time() - self.read > 45 or not num(w):
+            return None
+        return (w / 10 if self.on() else 0, v / 10 if num(v) and v > 1000 else v if num(v) else None, a / 1000 if num(a) and self.on() else 0)
+
     def zoned(self):
         z = self.cfg.get("zoned")
         return bool(ZONED & set(self.dps)) if z is None else z
 
     def public(self):
         d, c = self.dps, self.cfg
-        power = "20" if "20" in d else "1" if "1" in d else "20"
         col = d.get("24")
         hsv = None
         if isinstance(col, str) and re.fullmatch(r"[0-9a-fA-F]{12}", col):
             hsv = [int(col[:4], 16) % 360, round(int(col[4:8], 16) / 10), round(int(col[8:], 16) / 10)]
         return {"id": self.id, "name": c.get("name"), "online": self.online, "error": self.error, "ip": c.get("ip"), "found": bool(c.get("ip")),
-                "on": bool(d.get(power)), "mode": d.get("21"), "color": hsv,
+                "on": self.on(), "mode": d.get("21"), "color": hsv,
                 "dim": round(d["22"] / 10) if isinstance(d.get("22"), int) else None, "warm": round(d["23"] / 10) if isinstance(d.get("23"), int) else None,
                 "can": {"color": "24" in d, "white": "22" in d, "warm": "23" in d, "zones": self.zoned(), "anim": "25" in d or self.zoned()},
                 "zones": clamp(c.get("count") or MAXZ, 1, MAXZ), "last": c.get("last"), "zonedSet": c.get("zoned")}
 
 
 class Home:
+    # -- prises
+    def is_plug(self, i):
+        """Une nouvelle prise est verrouillée : mieux vaut devoir la libérer que couper un serveur par erreur."""
+        with self.mon.lock:
+            c = self.devices.get(i)
+            if c is not None and not c.get("plug"):
+                c.update(plug=True, locked=True)
+                self.save()
+
+    def meters(self):
+        """Prises qui mesurent en ce moment : (id, nom, watts, ce qui est branché dessus ou None si pas encore dit)."""
+        out = []
+        for i, l in list(self.lights.items()):
+            m = l.meter()
+            if m:
+                out.append((i, l.cfg.get("name"), m[0], l.cfg.get("feeds")))
+        return out
+
+    def server_on(self, l):
+        return any(i in self.mon.machines and self.mon.pw.is_self(i) for i in l.cfg.get("feeds") or [])
+
+    def refuse(self, l):
+        """Pourquoi cette prise ne peut pas être coupée maintenant, ou None."""
+        mon = self.mon
+        if self.server_on(l):
+            return "le serveur est branché dessus : le dashboard s'éteindrait et tu ne pourrais plus la rallumer d'ici"
+        if l.cfg.get("locked", True):
+            return "cette prise est verrouillée. Le verrou s'enlève dans ses réglages"
+        if mon.night.running:
+            return "une sauvegarde est en cours"
+        for i in l.cfg.get("feeds") or []:
+            m = mon.machines.get(i)
+            if m and m["online"]:
+                return f"{mon.label(i)} est allumé : éteins-le d'abord"
+            if m and time.time() - m["last"] < 90:
+                return f"{mon.label(i)} vient de s'éteindre, attends une minute"
+        return None
+
+    def plug_public(self, l, days):
+        c, m, mon = l.cfg, l.meter(), self.mon
+        today, month = time.strftime("%Y-%m-%d"), time.strftime("%Y-%m")
+        mine = {d: wh for (d, i), wh in days.items() if i == l.id}
+        feeds = c.get("feeds")
+        return {"id": l.id, "name": c.get("name"), "online": l.online, "error": l.error, "ip": c.get("ip"), "found": bool(c.get("ip")), "on": l.on(),
+                "w": m and m[0], "v": m and m[1], "a": m and m[2], "today": mine.get(today, 0), "month": sum(v for d, v in mine.items() if d.startswith(month)),
+                "year": sum(mine.values()), "days": sum(1 for d in mine if d.startswith(month)), "locked": self.server_on(l) or c.get("locked", True), "forced": self.server_on(l), "feeds": feeds, "refuse": self.refuse(l),
+                "wakes": [mon.night.machine(i)["name"] for i in feeds or [] if i in mon.machines and not mon.pw.is_self(i) and mon.night.cfg["on"] and mon.night.machine(i)["on"]]}
+
     def __init__(self, mon, save):
         self.mon, self.save_cfg, self.scan = mon, save, threading.Lock()
+        self.heard = {}
         self.cfg = mon.cfg.setdefault("domotique", {})
         self.devices = self.cfg.setdefault("devices", {})
         self.looks = json.loads(mon.kv("looks") or "[]")
@@ -362,10 +465,32 @@ class Home:
         if i in self.devices and not self.devices[i].get("fixed"):
             self.devices[i].pop("ip", None)
 
+    def usage(self):
+        """Consommation de chaque prise : 31 derniers jours, 12 derniers mois, toutes les années."""
+        with self.mon.lock:
+            ids = [i for i, l in self.lights.items() if l.plug]
+            got = {(r["day"], r["id"]): r["wh"] for r in self.mon.db.execute("SELECT day,id,wh FROM plugs") if r["id"] in ids}
+            for k, wh in self.mon.plug_wh.items():
+                got[k] = got.get(k, 0) + wh
+
+        def by(n, last):
+            out = {}
+            for (day, i), wh in got.items():
+                out.setdefault(day[:n], {}).setdefault(i, 0)
+                out[day[:n]][i] += wh
+            return [[k, out[k]] for k in sorted(out)][-last:]
+        return {"days": by(10, 31), "months": by(7, 12), "years": by(4, 20)}
+
     # -- page
     def public(self):
         """Les clés ne quittent jamais le serveur."""
-        return {"lights": [l.public() for l in self.lights.values()], "looks": self.looks, "anims": ANIMS, "regions": {k: v[0] for k, v in REGIONS.items()}}
+        plugs, days = [l for l in self.lights.values() if l.plug], {}
+        if plugs:
+            for r in self.mon.db.execute("SELECT day,id,wh FROM plugs WHERE day LIKE ?", (time.strftime("%Y-") + "%",)):
+                days[r["day"], r["id"]] = r["wh"]
+            for k, wh in self.mon.plug_wh.items():
+                days[k] = days.get(k, 0) + wh
+        return {"lights": [l.public() for l in self.lights.values() if not l.plug], "plugs": [self.plug_public(l, days) for l in plugs], "looks": self.looks, "anims": ANIMS, "regions": {k: v[0] for k, v in REGIONS.items()}}
 
     def add(self, i, name, key, ip=None):
         with self.mon.lock:
@@ -397,6 +522,8 @@ class Home:
                 raise Erreur("aucun appareil dans ce projet Tuya. Vérifie que la barre est dans Smart Life et que le compte est lié au projet")
             for x in found:
                 self.add(x["id"], x["name"], x["key"])
+                if x["category"] in ("cz", "pc"):
+                    self.is_plug(x["id"])
             return {"added": [x["name"] for x in found]}
         if op == "manual":
             i, key, ip = (str(d.get(k) or "").strip() for k in ("device", "key", "ip"))
@@ -416,7 +543,18 @@ class Home:
             l = self.light(d)
             name, z = str(d.get("name") or "").strip()[:40], d.get("zoned")
             if not name:
-                raise Erreur("donne un nom à la lumière")
+                raise Erreur("donne un nom à l'appareil")
+            if l.plug:
+                with self.mon.lock:
+                    ok = {"switch", *self.mon.machines, *self.mon.devices}
+                    feeds = [i for i in d.get("feeds") or [] if i in ok]
+                    other = next((x.cfg["name"] for x in self.lights.values() if x is not l and x.plug and set(feeds) & set(x.cfg.get("feeds") or [])), None)
+                    if other:
+                        raise Erreur(f"un de ces appareils est déjà branché sur « {other} »")
+                    self.devices[l.id].update(name=name, feeds=feeds, locked=d.get("locked") is not False)
+                    self.save()
+                self.mon.dirty.set()
+                return {"ok": True}
             self.devices[l.id].update(name=name, count=clamp(d.get("count") or MAXZ, 1, MAXZ), zoned=z if isinstance(z, bool) else None)
             self.save()
         elif op == "retry":
@@ -425,11 +563,21 @@ class Home:
             l.wake()
         elif op == "power":
             l = self.light(d)
-            k = "20" if "20" in l.dps or "1" not in l.dps else "1"
+            if l.plug:
+                if not l.online:
+                    raise Erreur(f"{l.cfg.get('name')} n'est pas joignable")
+                with self.mon.lock:
+                    why = None if d.get("on") else self.refuse(l)
+                    if why:
+                        raise Erreur(why)
+                    self.mon.event("home", f"Prise {l.cfg.get('name')} " + ("allumée" if d.get("on") else "coupée") + " depuis le dashboard")
+            k = "1" if l.plug or "20" not in l.dps and "1" in l.dps else "20"
             l.push({k: bool(d.get("on"))}, fresh=not d.get("on"))
             l.dps[k] = bool(d.get("on"))
         elif op == "look":
             l = self.light(d)
+            if l.plug:
+                raise Erreur("une prise n'a pas de couleur")
             self.apply(l, d.get("kind"), check_look(d.get("kind"), d.get("data") or {}))
         elif op == "save":
             name = str(d.get("name") or "").strip()[:30]
@@ -469,6 +617,11 @@ class Home:
             self.save()
         else:
             self.devices[l.id]["last"] = {"kind": kind, **x}
+
+
+def is_plug(d):
+    """Une prise : interrupteur sur le réglage 1, et le 20 donne des volts. Sur une lampe, le 20 est l'interrupteur."""
+    return isinstance(d.get("1"), bool) and not isinstance(d.get("20"), bool) and not isinstance(d.get("2"), str)
 
 
 def d_same(last, kind):

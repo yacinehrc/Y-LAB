@@ -5,7 +5,7 @@
 
 </p>
 
-> **Y-LAB** est mon homelab : un réseau personnel pour héberger mes projets de développement et pratiquer l'administration système et réseau. Il repose sur un serveur **HP EliteDesk 800 G3 Mini**, un **Dell Wyse 3040**, un **PC Gamer & IA** et un switch manageable **Tenda TEG2205D**. L'**IA locale** n'allume le PC Gamer & IA que lorsqu'une question arrive, et **Y-LAB Monitor**, mon tableau de bord en Python, surveille l'ensemble, sauvegarde mes données chaque nuit et me prévient sur Discord en cas de panne.
+> **Y-LAB** est mon homelab : un réseau personnel pour héberger mes projets de développement et pratiquer l'administration système et réseau. Il repose sur un serveur **HP EliteDesk 800 G3 Mini**, un **Dell Wyse 3040**, un **PC Gamer & IA** et un switch manageable **Tenda TEG2205D**. L'**IA locale** n'allume le PC Gamer & IA que lorsqu'une question arrive, et **Y-LAB Monitor**, mon tableau de bord en Python, surveille l'ensemble, sauvegarde mes données chaque soir et me prévient sur Discord en cas de panne.
 
 ![Y-LAB Monitor : les ports du switch, les machines branchées et leurs mesures en direct](./Images/05-monitor-web.png)
 
@@ -93,7 +93,7 @@ Le rack en **PLA** est conçu pour trois mini-PC, le DAS, le switch et leurs ali
 | [**Dev Studio**](https://dev-studio.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
 | [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
-| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, éclairage, accès à tous les services, sauvegardes et alertes Discord |
+| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, consommation réelle, éclairage, accès à tous les services, sauvegardes et alertes Discord |
 | [**Open WebUI**](https://openwebui.com/) | Interface de discussion avec l'IA locale |
 | [**Vaultwarden**](https://github.com/dani-garcia/vaultwarden) | Gestionnaire de mots de passe |
 | [**Jellyfin**](https://jellyfin.org/) | Films et séries |
@@ -215,7 +215,8 @@ flowchart LR
     M -- "pannes" --> C["Discord"]
     M -- "questions" --> R["Relais IA"]
     M -- "commandes" --> L["Barre LED Wi-Fi"]
-    M -- "chaque nuit" --> B["Sauvegarde<br/>DAS et SSD"]
+    M -- "lit la consommation" --> E["Prises connectées Wi-Fi"]
+    M -- "chaque soir" --> B["Sauvegarde<br/>DAS et SSD"]
 ```
 
 **Détection** — le script lit les ports et les adresses MAC du switch toutes les 3 secondes quand un écran est ouvert. Une adresse MAC inconnue sur un port ouvre une alerte « Nouvel appareil », et je lui donne un nom.
@@ -225,8 +226,9 @@ flowchart LR
 - voir l'état des machines, des services et de la connexion Internet
 - allumer, éteindre et mettre à jour les machines
 - piloter l'éclairage du bureau
-- sauvegarder mes données chaque nuit, avec plusieurs versions
-- recevoir les pannes et un résumé du matin sur Discord
+- mesurer la consommation réelle avec deux prises connectées, une pour le bureau et une pour le homelab
+- sauvegarder mes données chaque soir, avec plusieurs versions
+- recevoir les pannes et un résumé quotidien sur Discord
 - poser une question à l'IA locale sur l'état du homelab
 
 La sauvegarde du PC Gamer & IA a été testée en conditions réelles : 145 822 fichiers, 49,3 Go copiés en une nuit.
@@ -305,7 +307,7 @@ Ce que je voulais faire au départ, et où j'en suis au 30 décembre 2026.
 | Utiliser une IA locale sans laisser le PC Gamer & IA allumé | ✅ Atteint | Le relais l'allume à la première question, puis il s'éteint tout seul |
 | Accéder au homelab à distance sans ouvrir de port | ✅ Atteint | Tailscale pour l'administration, Cloudflare pour les sites publics |
 | Être prévenu en cas de panne | ✅ Atteint | Y-LAB Monitor surveille le réseau, et Gatus surveille le HP EliteDesk 800 G3 Mini depuis une autre machine |
-| Garder mes mots de passe et mes documents chez moi | ✅ Atteint | Vaultwarden, FileBrowser et ONLYOFFICE, sauvegardés chaque nuit |
+| Garder mes mots de passe et mes documents chez moi | ✅ Atteint | Vaultwarden, FileBrowser et ONLYOFFICE, sauvegardés chaque soir |
 | Consommer peu d'électricité | 🟠 En partie | Le PC Gamer & IA ne s'allume qu'à la demande, mais le DAS reste allumé avec le HP EliteDesk 800 G3 Mini. La consommation totale n'est pas encore mesurée |
 | Séparer les sites publics de mes données | 🟠 En partie | L'hébergement est prêt sur le Dell Wyse 3040, mes sites sont encore à déplacer |
 | Monter un labo Active Directory sous Proxmox VE | ❌ Pas encore | Le Lenovo ThinkCentre M700 Tiny est reçu, mais pas configuré : je n'en ai pas besoin pour l'instant |
@@ -357,7 +359,7 @@ Ce projet me permet :
 - d'héberger mes projets de développement chez moi
 - d'administrer deux serveurs Linux et leurs services
 - d'isoler mes services dans des conteneurs, avec Incus et Docker
-- de garder mes mots de passe, mes documents et mes films chez moi, avec une sauvegarde automatique chaque nuit
+- de garder mes mots de passe, mes documents et mes films chez moi, avec une sauvegarde automatique chaque soir
 - de comprendre et configurer un réseau local
 - d'utiliser une IA locale sans laisser le PC Gamer & IA allumé en permanence
 - de superviser mon réseau avec un outil que j'ai conçu, et d'être prévenu en cas de panne

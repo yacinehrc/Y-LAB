@@ -60,7 +60,7 @@ Pour mettre à jour Vaultwarden, relancer aussi `sudo bash coffre.sh fermer`. Sa
 sudo bash sauvegarde-coffre.sh
 ```
 
-Le script fait une première copie, l'ouvre et vérifie qu'elle contient bien le compte. Ensuite, Y-LAB Monitor la relance chaque nuit.
+Le script fait une première copie, l'ouvre et vérifie qu'elle contient bien le compte. Ensuite, Y-LAB Monitor la relance chaque soir.
 
 **5. Faire attendre le DAS au démarrage**, une fois les autres services installés :
 
