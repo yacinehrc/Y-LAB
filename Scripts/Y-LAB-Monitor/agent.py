@@ -272,7 +272,7 @@ class Sampler:
 
 
 UNITS = re.compile(r"(gitea|beszel-(hub|agent)|cockpit|nginx|apache2|mariadb|mysql|postgresql|redis-server|smbd|nmbd|php[\d.]+-fpm|"
-                   r"ia-reveil|docker|jellyfin|pveproxy|devstudio-[\w.-]+|ylab-sauvegarde)\.service")
+                   r"ia-reveil|docker|jellyfin|pveproxy|dev(?:studio|-?base)-[\w.-]+|ylab-sauvegarde)\.service")
 
 
 @cached(20)

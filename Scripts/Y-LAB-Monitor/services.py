@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 LOGOS = Path(__file__).resolve().parent / "web" / "logos"
-DEFAULTS = [("Cockpit", "https://{ip}:9090", "cockpit"), ("Dev Studio", "http://{ip}/dashboard/", "dev-studio"),
+DEFAULTS = [("Cockpit", "https://{ip}:9090", "cockpit"), ("Dev Base", "http://{ip}/dashboard/", "dev-base"),
             ("Gitea", "http://{ip}:3000", "gitea"), ("Beszel", "http://{ip}:8090", "beszel"),
             ("Incus", "https://{ip}:8443/ui/", "incus"), ("Open WebUI", "http://{ip}:3080", "open-webui")]
 TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",

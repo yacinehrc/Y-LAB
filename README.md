@@ -92,7 +92,7 @@ Le [site](https://y-lab.yacineharrache.fr/) montre les deux en 3D : la page **Ac
 | --- | --- |
 | [**Cockpit**](https://cockpit-project.org/) | Administration du HP EliteDesk 800 G3 Mini depuis le navigateur |
 | [**Incus**](https://linuxcontainers.org/incus/) | Conteneurs et machines virtuelles, pour isoler les projets |
-| [**Dev Studio**](https://dev-studio.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
+| [**Dev Base**](https://dev-base.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
 | [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
 | [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, consommation réelle, éclairage, accès à tous les services, sauvegardes et alertes Discord |
@@ -305,7 +305,7 @@ Ce que je voulais faire au départ, et où j'en suis au 30 décembre 2026.
 
 | Objectif | Bilan | Pourquoi |
 | --- | --- | --- |
-| Héberger mes projets et mes dépôts Git chez moi | ✅ Atteint | Dev Studio et Gitea tournent sur le HP EliteDesk 800 G3 Mini |
+| Héberger mes projets et mes dépôts Git chez moi | ✅ Atteint | Dev Base et Gitea tournent sur le HP EliteDesk 800 G3 Mini |
 | Utiliser une IA locale sans laisser le PC Gamer & IA allumé | ✅ Atteint | Le relais l'allume à la première question, puis il s'éteint tout seul |
 | Accéder au homelab à distance sans ouvrir de port | ✅ Atteint | Tailscale pour l'administration, Cloudflare pour les sites publics |
 | Être prévenu en cas de panne | ✅ Atteint | Y-LAB Monitor surveille le réseau, et Gatus surveille le HP EliteDesk 800 G3 Mini depuis une autre machine |

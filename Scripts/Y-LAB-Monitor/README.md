@@ -115,7 +115,7 @@ La barre de gauche contient cinq menus dépliables : **Services**, **Sauvegardes
 - **Disponibilité** — la page Services l'affiche sur 30 jours
 - **Redémarrage** — limité à la liste `UNITS` de `agent.py`. SSH et le réseau n'en font pas partie, pour ne pas perdre l'accès au serveur
 
-La liste de départ (Cockpit, Dev Studio, Gitea, Beszel, Incus, Open WebUI) n'est créée qu'au premier lancement.
+La liste de départ (Cockpit, Dev Base, Gitea, Beszel, Incus, Open WebUI) n'est créée qu'au premier lancement.
 
 ---
 
