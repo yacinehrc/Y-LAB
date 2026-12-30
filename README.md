@@ -23,6 +23,7 @@
 - [Difficultés rencontrées](#difficultés-rencontrées)
 - [Sécurité](#sécurité)
 - [Compétences mobilisées](#compétences-mobilisées)
+- [Évolution](#évolution)
 - [Objectifs et bilan](#objectifs-et-bilan)
 - [Perspectives d'évolution](#perspectives-dévolution)
 - [Arborescence du dépôt](#arborescence-du-dépôt)
@@ -296,6 +297,20 @@ Les autres difficultés sont dans le guide concerné : [Dell Wyse 3040](./Script
 | Automatiser Windows avec PowerShell | [`installer-pc.ps1`](./Scripts/PC-Gamer-IA/installer-pc.ps1) |
 | Superviser et alerter | [`gatus.sh`](./Scripts/Dell-Wyse-3040/gatus.sh) |
 | Sauvegarder des données | [`sauvegarde.py`](./Scripts/Y-LAB-Monitor/sauvegarde.py) |
+
+---
+
+## Évolution
+
+Le homelab en photos, du premier montage à aujourd'hui.
+
+| 1. Le premier montage | 2. La préparation |
+| --- | --- |
+| ![Le DAS, le HP EliteDesk 800 G3 Mini et le switch posés sur un petit meuble blanc](./Images/11-evolution-premier-montage.jpg) | ![Le bureau avec le rack en 3D, une présentation sur le Dell Wyse 3040 et des notes sur papier](./Images/12-evolution-preparation.jpg) |
+| Le HP EliteDesk 800 G3 Mini, le DAS et le switch, avant l'arrivée du Dell Wyse 3040 | 24 décembre 2026 : le rack en 3D à l'écran, le rôle de chaque machine sur papier. Le plan a changé depuis |
+| **3. L'installation du Dell Wyse 3040** | **4. Aujourd'hui** |
+| ![L'installateur de Debian à l'écran, le Dell Wyse 3040 branché au switch](./Images/13-evolution-installation-dell.jpg) | ![Le switch, le Dell Wyse 3040, le HP EliteDesk 800 G3 Mini et le DAS branchés sur le meuble](./Images/14-evolution-actuel.jpg) |
+| Debian s'installe, avec le Dell Wyse 3040 branché au switch | 30 décembre 2026 : les deux mini-PC, le DAS et le switch, posés sur un meuble |
 
 ---
 
