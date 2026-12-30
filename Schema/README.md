@@ -4,7 +4,7 @@ Le plan d'adressage est dans le [README principal](../README.md#architecture).
 
 ## Simulation Cisco Packet Tracer
 
-Le réseau est reproduit dans **Cisco Packet Tracer 9.2.0** : [`schema_homelab.pkt`](./schema_homelab.pkt)
+Le réseau est reproduit dans **Cisco Packet Tracer 9.2.0** : [`schema_homelab.pkt`](./schema_homelab.pkt). La simulation date d'avant l'arrivée du Dell Wyse 3040, qui n'y figure pas.
 
 ![Topologie dans Packet Tracer : la Box Internet, le HP EliteDesk 800 G3 Mini et le PC Gamer & IA reliés au switch](../Images/01-topologie.png)
 

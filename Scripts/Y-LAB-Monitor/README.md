@@ -20,6 +20,7 @@ L'idée et le schéma général sont dans le [README principal](../../README.md#
 - [Températures et électricité](#températures-et-électricité)
 - [Fichiers](#fichiers)
 - [Dépannage](#dépannage)
+- [Difficultés rencontrées](#difficultés-rencontrées)
 - [Sécurité](#sécurité)
 - [Logos](#logos)
 
@@ -214,7 +215,7 @@ Les deux sont dans la même pièce : elles ne protègent pas d'un vol ou d'un in
 - **Fichiers protégés** — un ordinateur peut lire ses sauvegardes sur le réseau, mais pas les modifier. Les réglages, les bases MariaDB, le coffre, les conteneurs et la deuxième copie des documents sont réservés à l'administrateur
 - **Problème de disque** — la sauvegarde est refusée si le disque n'est pas monté, pour ne pas remplir celui du système. Si les documents sont introuvables, ou si le SSD manque de place, elle est signalée comme incomplète
 
-> La sauvegarde du PC Gamer & IA est développée, mais pas encore testée en conditions réelles.
+> La sauvegarde du PC Gamer & IA a été testée en conditions réelles.
 
 **Restaurer** — remplacer `VERSION`, et `/mnt/das1` par le disque choisi :
 
@@ -366,12 +367,26 @@ Le serveur et l'agent Linux utilisent la **bibliothèque standard de Python**. S
 
 ---
 
+## Difficultés rencontrées
+
+| Problème | Cause | Solution |
+| --- | --- | --- |
+| Un appareil silencieux semblait débranché | Le switch oublie une adresse MAC après quelques minutes sans trafic | L'appareil est conservé tant que l'état de son câble ne change pas |
+| Chercher les adresses IP pouvait réveiller une machine éteinte | Le balayage envoie un paquet à chaque adresse | Les machines connues et éteintes sont ignorées |
+| L'application LSC ne donne pas la clé de la barre LED | Cette clé est nécessaire pour la commander sur le réseau local | Barre ajoutée dans Smart Life, puis clé récupérée une fois avec un projet développeur Tuya gratuit |
+| La barre LED devient injoignable quand le PC Gamer & IA s'éteint | Elle est alimentée par un port USB du PC Gamer & IA | Le tableau de bord l'affiche comme injoignable et explique pourquoi |
+| Modifier les zones rendait la barre LED injoignable | Le tableau de bord envoyait 88 zones, une par LED, alors que la barre en attend 20 | Dessin limité à 20 zones, et connexion revérifiée avant d'afficher une panne |
+
+---
+
 ## Sécurité
 
 Les mesures de protection sont dans le [README principal](../../README.md#sécurité). À retenir pour l'utilisation :
 
 - Le tableau de bord est en HTTP, pour le réseau local et Tailscale : ne pas le publier avec Cloudflare
 - Les mots de passe et les jetons sont dans `/var/lib/ylab-monitor/config.json`, lisible seulement par le service
+- Les agents et le Stream Deck ont chacun leur jeton : celui du Stream Deck lit le résumé et nomme un appareil, rien de plus
+- La clé de la barre LED reste sur le serveur et n'est jamais envoyée à la page web
 - L'agent accepte seulement ces ordres : éteindre, redémarrer, relancer un service autorisé, gérer un conteneur Incus, chercher ou installer les mises à jour, et sauvegarder
 
 ---

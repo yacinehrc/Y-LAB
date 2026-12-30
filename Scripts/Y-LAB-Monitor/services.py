@@ -6,7 +6,6 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 LOGOS = Path(__file__).resolve().parent / "web" / "logos"
-# Au premier lancement seulement. Ensuite tout se modifie dans la page.
 DEFAULTS = [("Cockpit", "https://{ip}:9090", "cockpit"), ("Dev Studio", "http://{ip}/dashboard/", "dev-studio"),
             ("Gitea", "http://{ip}:3000", "gitea"), ("Beszel", "http://{ip}:8090", "beszel"),
             ("Incus", "https://{ip}:8443/ui/", "incus"), ("Open WebUI", "http://{ip}:3080", "open-webui")]
@@ -150,7 +149,6 @@ class Services:
                 and (plain(b) == n or (len(plain(b)) > 3 and plain(b) in n) or plain(b) == n + "linux")]
         return max(hits, key=len, default=None)
 
-    # -- modifications, toujours appelées sous mon.lock
     def update(self, d):
         """Ajoute ou modifie un service. Les champs absents ne changent pas."""
         s = self.get(d.get("id")) if d.get("id") else None
@@ -200,7 +198,6 @@ class Services:
         self.items.sort(key=lambda s: ids.index(s["id"]))
         self.save()
 
-    # -- logos
     def store(self, raw):
         ext = kind_of(raw)
         if not ext or len(raw) > MAX_LOGO:
@@ -236,7 +233,6 @@ class Services:
         p = self.dir / m[1] if m else None
         return (p.read_bytes(), TYPES[m[2]]) if p and m[2] in TYPES and p.exists() else None
 
-    # -- surveillance
     @staticmethod
     def probe(s):
         t = time.monotonic()
@@ -273,7 +269,6 @@ class Services:
                     continue
                 old = self.status.get(s["id"])
                 fails = 0 if ok else (old or {}).get("fails", 0) + 1
-                # Une panne est annoncée au 2e échec de suite, pas au premier.
                 up = ok or bool(old and old["up"] and fails < 2)
                 if old and old["up"] != up:
                     self.mon.event("service", f"{now['name']} " + ("répond de nouveau" if up else f"ne répond plus : {why}"))
@@ -301,6 +296,5 @@ class Services:
             self.own_ips()
             self.check()
             self.mon.dirty.set()
-            # Un échec tout récent est revérifié vite : le service est peut-être juste en train de démarrer.
             doubt = any(0 < v["fails"] < 4 for v in list(self.status.values()))
             self.wake.wait(6 if doubt else 20 if self.mon.clients else 60)

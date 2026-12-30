@@ -96,6 +96,13 @@ Suivre le relais :
 journalctl -u ia-reveil -f
 ```
 
+## Difficultés rencontrées
+
+| Problème | Cause | Solution |
+| --- | --- | --- |
+| L'IA devait répondre sans session ouverte | Ollama démarre normalement avec la session Windows | Lancement par une tâche planifiée au démarrage |
+| Allumage à distance souvent bloqué par Windows | Le démarrage rapide n'éteint pas complètement le PC Gamer & IA | Démarrage rapide désactivé |
+
 ## Résultats
 
 Mesures avec le modèle **Qwen3.5 9B**, PC Gamer & IA éteint au départ :

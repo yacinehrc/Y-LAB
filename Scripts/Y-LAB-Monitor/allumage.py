@@ -12,9 +12,8 @@ ORDER_TTL, WAKE_TIME, OFF_TIME, REBOOT_TIME = 45, 180, 180, 420
 class Power:
     def __init__(self, mon):
         self.mon = mon
-        # Extinctions voulues, gardées en base : elles ne doivent pas déclencher d'alerte.
-        self.off = json.loads(mon.kv("off") or "{}")          # {machine: {at, action}}
-        self.orders, self.pending = {}, {}                     # ordre à remettre ; action affichée en cours
+        self.off = json.loads(mon.kv("off") or "{}")
+        self.orders, self.pending = {}, {}
 
     def save(self):
         self.mon.kv("off", json.dumps(self.off))
@@ -40,7 +39,6 @@ class Power:
                 out.setdefault(i, {}).update(action=p["action"], failed=p.get("failed") or now - p["at"] > p["for"])
         return out
 
-    # -- demandes de la page, sous mon.lock
     def ask(self, i, action):
         mon, m = self.mon, self.mon.machines.get(i)
         if action == "on":
@@ -77,7 +75,7 @@ class Power:
             time.sleep(4)
             with self.mon.lock:
                 m = self.mon.machines.get(i)
-                if not m and i in self.mon.present:       # sans agent : le switch la voit de nouveau
+                if not m and i in self.mon.present:
                     self.pending.pop(i, None)
         self.mon.dirty.set()
 
@@ -101,12 +99,11 @@ class Power:
             if not sent and err:
                 raise err
 
-    # -- mesure reçue d'un agent, sous mon.lock
     def seen(self, mid, r):
         """Rend l'ordre à remettre à cette machine, une seule fois."""
         now, up = time.time(), float(r.get("uptime") or 0)
         o, p = self.off.get(mid), self.pending.get(mid)
-        if o and (up < now - o["at"] or now - o["at"] > OFF_TIME):      # redémarrée depuis, ou jamais éteinte
+        if o and (up < now - o["at"] or now - o["at"] > OFF_TIME):
             del self.off[mid]
             self.save()
         if p and (p["action"] == "on" or p.get("sent") and up < now - p["sent"]):
@@ -121,7 +118,7 @@ class Power:
         if p:
             p["sent"] = now
         self.off[mid] = {"at": now, "action": order["action"]}
-        self.save()                  # écrit avant de répondre : cette machine peut être le serveur lui-même
+        self.save()
         return order["action"]
 
     def gone(self, mid):

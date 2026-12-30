@@ -11,7 +11,7 @@ if incus info "$NOM" >/dev/null 2>&1; then
     echo "   incus delete -f $NOM"
     exit 1
 fi
-if ss -Hltn "sport = :$PORT" | grep -q .; then
+if ss -Hltn "sport = :$PORT" | grep . >/dev/null; then
     echo "Le port $PORT est deja utilise. Relance avec un autre : bash $0 3081"
     exit 1
 fi

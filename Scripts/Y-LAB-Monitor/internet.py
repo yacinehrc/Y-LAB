@@ -56,7 +56,7 @@ def speed(up=False):
 class Internet:
     def __init__(self, mon):
         self.mon, self.now, self.down, self.testing, self.error = mon, None, None, False, ""
-        self.fails, self.cut = 0, 0              # cut : début de la coupure en cours
+        self.fails, self.cut = 0, 0
         mon.db.executescript("""CREATE TABLE IF NOT EXISTS net(ts REAL PRIMARY KEY, ms REAL);
             CREATE TABLE IF NOT EXISTS cuts(start REAL PRIMARY KEY, end REAL);
             CREATE TABLE IF NOT EXISTS speeds(ts REAL PRIMARY KEY, down REAL, up REAL);""")
@@ -66,7 +66,7 @@ class Internet:
             t0 = time.time()
             ms = latency()
             if ms is None and not self.fails:
-                time.sleep(5)                    # un paquet perdu n'est pas une coupure
+                time.sleep(5)
                 ms = latency()
             self.record(t0, ms)
             time.sleep(max(1, (10 if self.fails else EVERY) - (time.time() - t0)))

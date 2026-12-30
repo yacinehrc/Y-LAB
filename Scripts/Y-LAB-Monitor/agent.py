@@ -153,7 +153,7 @@ def smart_temps():
     return out
 
 
-HEALTH = {}         # dernière santé lue, gardée quand le disque dort
+HEALTH = {}
 
 
 def health(d):
@@ -271,8 +271,6 @@ class Sampler:
         return r
 
 
-# ------------------------------------------------------------------ services, connexions, mises à jour
-# Seuls services que le dashboard a le droit de redémarrer. Ni ssh, ni le réseau : tu pourrais perdre l'accès.
 UNITS = re.compile(r"(gitea|beszel-(hub|agent)|cockpit|nginx|apache2|mariadb|mysql|postgresql|redis-server|smbd|nmbd|php[\d.]+-fpm|"
                    r"ia-reveil|docker|jellyfin|pveproxy|devstudio-[\w.-]+|ylab-sauvegarde)\.service")
 
@@ -346,7 +344,6 @@ def upgrade():
     return "Mises à jour installées" + (", redémarrage conseillé" if UPDATES.get("reboot") else "")
 
 
-# ------------------------------------------------------------------ sauvegarde vers le DAS
 XDG = {"documents": "DOCUMENTS", "desktop": "DESKTOP", "pictures": "PICTURES", "videos": "VIDEOS", "downloads": "DOWNLOAD"}
 
 
@@ -412,7 +409,7 @@ def backup(t, server):
             try:
                 f = open(files[int(i)], "rb")
             except OSError:
-                break                       # illisible : le serveur note ce qui n'est pas arrivé
+                break
             with f:
                 n = os.fstat(f.fileno()).st_size
                 try:
@@ -439,8 +436,7 @@ class Exactly:
         return b
 
 
-# ------------------------------------------------------------------ ordres du dashboard
-DONE = []               # résultats à rapporter à la prochaine mesure
+DONE = []
 
 
 def task(t, server):
@@ -481,7 +477,7 @@ def task(t, server):
         msg = "trop long, abandonné"
     except Exception as e:
         msg = str(e) or type(e).__name__
-    units.box["t"] = containers.box["t"] = -1e9            # relit l'état tout de suite
+    units.box["t"] = containers.box["t"] = -1e9
     print(f"ordre {t.get('do')} : {msg}", flush=True)
     DONE.append({"id": t.get("id"), "ok": ok, "msg": msg[:400]})
 
@@ -512,7 +508,7 @@ def main():
             with opener.open(req, timeout=10) as r:
                 d = json.load(r)
             wait = min(max(d.get("interval", 15), 2), 60)
-            del DONE[:len(m["done"])]              # résultats bien reçus
+            del DONE[:len(m["done"])]
             obey(d.get("command"))
             for t in d.get("tasks") or []:
                 threading.Thread(target=task, args=(t, url), daemon=True).start()

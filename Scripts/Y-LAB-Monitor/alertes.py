@@ -8,9 +8,9 @@ KINDS = {"service": "Un service ne répond plus", "machine": "Une machine toujou
          "temp": "Une température est critique", "disk": "Un disque est plein à 90 %", "switch": "Le switch n'est plus lisible",
          "ia": "Le relais de l'IA ne répond plus", "backup": "Une sauvegarde a échoué", "health": "Un disque montre des signes de panne",
          "internet": "Internet a été coupé plus d'une minute", "device": "Un appareil inconnu arrive sur le réseau", "budget": "Le budget électricité est bientôt atteint ou dépassé"}
-FIRST = ["service", "machine", "temp", "disk", "switch", "ia"]        # types de la première version : les suivants sont actifs par défaut
+FIRST = ["service", "machine", "temp", "disk", "switch", "ia"]
 DISK_MAX = 50
-DELAY = {"service": 60, "machine": 60, "temp": 60, "disk": 60, "switch": 120, "ia": 120, "health": 60}    # secondes avant d'alerter
+DELAY = {"service": 60, "machine": 60, "temp": 60, "disk": 60, "switch": 120, "ia": 120, "health": 60}
 CALM, START, TICK, GAP = 30, 180, 10, 300
 RED, GREEN, BLUE, ORANGE = 0xE5484D, 0x30A46C, 0x7C5CDB, 0xF5A524
 
@@ -47,13 +47,11 @@ class Alerts:
     def __init__(self, mon, parts, save):
         self.mon, self.parts, self.save_cfg = mon, parts, save
         self.cfg = mon.cfg.setdefault("discord", {})
-        # {clé: {title, text, fix, since, sent, ok}} : gardé en base pour ne pas répéter une alerte après un redémarrage
         self.open = json.loads(mon.kv("alerts") or "{}")
         self.queue, self.error, self.retry_at = deque(maxlen=50), "", 0
         self.started, self.relay_bad, self.relay_seen = time.time(), 0, mon.kv("relay_seen") == "1"
         self.sending = threading.Lock()
 
-    # -- réglages
     def kinds(self):
         saved, offered = self.cfg.get("kinds", list(KINDS)), self.cfg.get("offered", FIRST)
         return [k for k in KINDS if k in saved or k not in offered]
@@ -96,7 +94,6 @@ class Alerts:
         self.cfg = self.mon.cfg["discord"] = new
         self.save_cfg(self.mon.cfg)
 
-    # -- envoi
     def post(self, embeds):
         """(envoyé, attente avant de réessayer ou None si c'est inutile, erreur)"""
         hook = self.cfg.get("hook")
@@ -167,7 +164,7 @@ class Alerts:
             d = mon.devices.get(mac)
             if not d or d["known"]:
                 del mon.fresh[mac]
-            elif now - t > 40:                  # le temps de trouver son adresse et son nom
+            elif now - t > 40:
                 del mon.fresh[mac]
                 what = mon.vendor(mac) or ("adresse MAC aléatoire, souvent un téléphone" if int(mac[:2], 16) & 2 else "fabricant inconnu")
                 port = mon.present.get(mac)
@@ -194,7 +191,6 @@ class Alerts:
                 for _ in range(min(len(batch), len(self.queue))):
                     self.queue.popleft()
 
-    # -- détection
     def problems(self):
         """({clé: (titre, détail, titre une fois réparé)}, clés dont on ne sait rien pour l'instant)"""
         mon, now, bad, unknown = self.mon, time.time(), {}, set()
@@ -222,7 +218,6 @@ class Alerts:
                     bad[f"health:{mid}:{d.get('dev')}"] = (f"{name} : disque fragile", f"{who} : {w}.", f"{name} : {who} ne signale plus de problème")
             for part, c, _, hi, crit in self.parts({**m["report"], "disks": [d for d in m["report"].get("disks", []) if d.get("kind") == "NVMe"]}):
                 key = f"temp:{mid}:{part}"
-                # Une fois l'alerte lancée, elle tient jusqu'au retour sous le seuil « élevé ».
                 if c is not None and c >= (hi if self.open.get(key, {}).get("sent") else crit):
                     bad[key] = (f"{name} chauffe trop", f"{safe(part)} : {c:.0f} °C, seuil critique {crit} °C.", f"{name} : {safe(part)} a refroidi")
             for f in m["report"].get("fs", []):
@@ -259,7 +254,6 @@ class Alerts:
             for k, (title, text, fixed) in bad.items():
                 a = self.open.setdefault(k, {"since": now, "sent": False})
                 a.update(title=title, fixed=fixed, ok=None)
-                # Juste après un démarrage du serveur, les services ont le temps de se lancer.
                 if not a["sent"] and now - a["since"] >= DELAY[k.split(":")[0]] and now - self.started >= START:
                     a["sent"] = True
                     self.queue.append(self.embed("🔴 " + title, text, RED, a["since"]))
@@ -270,7 +264,7 @@ class Alerts:
                     or (kind in ("machine", "temp", "disk", "health") and k[len(kind) + 1:][:17] not in self.mon.machines) \
                     or (kind == "machine" and not self.watched(k[8:25]))
                 if gone or (not a["sent"] and k not in unknown):
-                    del self.open[k]              # supprimé, décoché, ou panne trop brève pour déranger
+                    del self.open[k]
                 elif k not in unknown:
                     a["ok"] = a.get("ok") or now
                     if now - a["ok"] >= CALM:

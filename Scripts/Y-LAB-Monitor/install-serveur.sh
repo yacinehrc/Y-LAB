@@ -4,17 +4,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 apt-get install -y --no-install-recommends python3 iproute2 ieee-data curl rsync python3-cryptography
 id ylab >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ylab
-# Garde une copie de la version sans services ni IA, pour pouvoir revenir en arrière.
 if [ -f /opt/ylab-monitor/server.py ] && [ ! -f /opt/ylab-monitor/ia.py ] && [ ! -e /opt/ylab-monitor.avant ]; then
   cp -a /opt/ylab-monitor /opt/ylab-monitor.avant
 fi
 mkdir -p /opt/ylab-monitor/web /var/lib/ylab-monitor
 cp server.py services.py ia.py alertes.py allumage.py taches.py nuit.py internet.py domotique.py sauvegarde.py agent.py agent.ps1 install-agent.sh install-agent.ps1 /opt/ylab-monitor/
-cp -r web/* /opt/ylab-monitor/web/
-rm -rf /opt/ylab-monitor/lib; cp -r lib /opt/ylab-monitor/
+cp -R web/* /opt/ylab-monitor/web/
+rm -rf /opt/ylab-monitor/lib; cp -R lib /opt/ylab-monitor/
 [ -f /var/lib/ylab-monitor/config.json ] || YLAB_DATA=/var/lib/ylab-monitor python3 /opt/ylab-monitor/server.py setup
 
-# --- Sauvegardes : sur quel disque ? Demandé une seule fois.
 SAUV=/var/lib/ylab-sauvegarde
 if [ ! -f $SAUV/config.json ]; then
   mapfile -t DISQUES < <(findmnt -rno TARGET -t ext4,xfs,btrfs | grep -Ev '^/(boot.*|var.*|home|usr.*|opt)?$' | sort || true)
@@ -68,7 +66,6 @@ UNIT
   systemctl daemon-reload
   systemctl enable ylab-sauvegarde >/dev/null 2>&1
   systemctl restart ylab-sauvegarde
-  # Vaultwarden est maintenant sauvegardé avec le reste : son ancien minuteur de 3 h 30 ferait double emploi.
   if [ -x /usr/local/sbin/sauvegarde-coffre ] && systemctl is-enabled --quiet sauvegarde-coffre.timer 2>/dev/null; then
     systemctl disable --now sauvegarde-coffre.timer >/dev/null 2>&1
     echo "Vaultwarden : sa sauvegarde passe par le dashboard. Les anciennes copies restent en place."

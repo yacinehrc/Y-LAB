@@ -6,7 +6,7 @@ NOM=jellyfin; PORT=8096; MEDIA=/srv/stockage/media
 GROUPE=$(id -gn "$1")
 mountpoint -q /srv/stockage || { echo "Le DAS n'est pas monte"; exit 1; }
 if ! incus info "$NOM" >/dev/null 2>&1; then
-  if ss -Hltn "sport = :$PORT" | grep -q .; then echo "Le port $PORT est deja utilise"; exit 1; fi
+  if ss -Hltn "sport = :$PORT" | grep . >/dev/null; then echo "Le port $PORT est deja utilise"; exit 1; fi
   echo "== Creation du conteneur"
   incus launch images:debian/13 "$NOM" -c limits.memory=2GiB -c boot.autostart=true
 fi

@@ -9,6 +9,7 @@ Le schéma des services est dans le [README principal](../../README.md#services)
 | [`jellyfin.sh`](./jellyfin.sh) | Installe Jellyfin et lui donne accès aux films en lecture seule |
 | [`qbittorrent.sh`](./qbittorrent.sh) | Installe qBittorrent, après Jellyfin |
 | [`documents.sh`](./documents.sh) | Installe FileBrowser Quantum et ONLYOFFICE Docs, puis les relie |
+| [`attendre-das.sh`](./attendre-das.sh) | Fait attendre le DAS aux conteneurs qui en ont besoin |
 
 Chaque installation a son propre conteneur Incus. FileBrowser et ONLYOFFICE partagent le même, car ils travaillent ensemble.
 
@@ -60,3 +61,21 @@ sudo bash sauvegarde-coffre.sh
 ```
 
 Le script fait une première copie, l'ouvre et vérifie qu'elle contient bien le compte. Ensuite, Y-LAB Monitor la relance chaque nuit.
+
+**5. Faire attendre le DAS au démarrage**, une fois les autres services installés :
+
+```bash
+sudo bash attendre-das.sh
+```
+
+Les conteneurs `documents`, `jellyfin` et `qbittorrent` ne démarrent plus tout seuls. Un service les lance quand `/mnt/das1`, `/mnt/das2`, `/mnt/das3` et `/srv/stockage` sont montés. Si un disque manque, ils restent éteints : `journalctl -u attendre-das` l'indique.
+
+## Mises à jour
+
+Les versions de Vaultwarden et d'ONLYOFFICE sont fixées dans les scripts. Pour en changer : lire les notes de version, faire une sauvegarde, modifier le numéro dans le script, puis le relancer. Ne pas revenir à une version plus ancienne : elle pourrait ne plus lire les données.
+
+## Difficulté rencontrée
+
+| Problème | Cause | Solution |
+| --- | --- | --- |
+| Le bouton Fermer de FileBrowser couvrait la barre d'ONLYOFFICE | Les deux interfaces utilisent la même zone de l'écran | Bouton déplacé avec une feuille de style |

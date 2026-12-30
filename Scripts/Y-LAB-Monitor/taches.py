@@ -10,7 +10,7 @@ LIMIT = {"upgrade": 3 * 3600 + 600, "backup": 12 * 3600, "apt-check": 400}
 
 class Tasks:
     def __init__(self, mon):
-        self.mon, self.queue, self.items = mon, {}, {}       # {machine: [ordres à remettre]}, {id: suivi}
+        self.mon, self.queue, self.items = mon, {}, {}
 
     def add(self, mid, t, quiet=False):
         """Appelée sous mon.lock."""

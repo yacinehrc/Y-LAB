@@ -3,8 +3,8 @@ import http.client, json, re, threading, time
 
 PORT = 8098
 KEYS = {"documents": "Documents", "desktop": "Bureau", "pictures": "Images", "videos": "Vidéos", "downloads": "Téléchargements"}
-WAVES, WAVE_GAP, BOOT = 3, 20, 240             # 3 signaux de réveil, puis 4 minutes au plus pour démarrer
-LATE = 3 * 3600                                # serveur éteint à l'heure prévue : rattrapage jusqu'à 3 h après
+WAVES, WAVE_GAP, BOOT = 3, 20, 240
+LATE = 3 * 3600
 
 
 def hour(v):
@@ -32,10 +32,9 @@ class Night:
         self.cfg = {"on": True, "hour": "03:00", "days": 7, "weeks": 4, "machines": {}, "brief": True, "briefHour": "08:00", **json.loads(mon.kv("night") or "{}")}
         self.disk, self.disk_at = None, 0
         for k in ("hour", "briefHour"):
-            if mon.kv("slot_" + k) is None:            # premier lancement : on attend la prochaine heure
+            if mon.kv("slot_" + k) is None:
                 mon.kv("slot_" + k, slot(self.cfg[k])[0])
 
-    # -- réglages, sous mon.lock
     def ready(self):
         return bool(self.mon.cfg.get("sauvegarde", {}).get("cle"))
 
@@ -90,9 +89,8 @@ class Night:
         self.mon.kv("night", json.dumps(c))
         for k in ("hour", "briefHour"):
             if c[k] != old[k] or (k == "hour" and c["on"] and not old["on"]):
-                self.mon.kv("slot_" + k, slot(c[k])[0])       # changer l'heure ne lance rien rétroactivement
+                self.mon.kv("slot_" + k, slot(c[k])[0])
 
-    # -- service de sauvegarde
     def store(self, path, body=None):
         c = http.client.HTTPConnection("127.0.0.1", self.mon.cfg.get("sauvegarde", {}).get("port", PORT), timeout=60)
         try:
@@ -123,7 +121,6 @@ class Night:
                 "keys": KEYS, "disk": {k: d.get(k) for k in ("disk", "mounted", "free", "total", "error")}, "folders": d.get("folders", {}),
                 "machines": {i: {**self.machine(i), "history": last.get(i, [])[:14]} for i in self.mon.machines}}
 
-    # -- exécution
     def start(self, only=None, manual=False):
         if self.running:
             raise ValueError("une sauvegarde est déjà en cours")
@@ -287,12 +284,11 @@ class Night:
                 if morning:
                     if self.cfg["brief"]:
                         self.briefing()
-                    self.mon.net.testing or self.mon.net.test()         # un test de débit par jour
+                    self.mon.net.testing or self.mon.net.test()
             if time.time() - self.disk_at > (60 if self.mon.clients else 600) and not self.running:
                 self.refresh()
             time.sleep(5)
 
-    # -- résumé du matin, sous mon.lock
     def briefing(self):
         self.mon.alerts.brief(*self.text())
 
@@ -303,7 +299,6 @@ class Night:
 
         def up(n):
             level[0] = max(level[0], n)
-        # sauvegardes
         rows = {}
         for r in q("SELECT * FROM backups WHERE ts>? ORDER BY ts", since):
             rows[r["id"]] = r
@@ -321,7 +316,6 @@ class Night:
                 up({"ok": 0, "ignore": 0, "partiel": 1, "echec": 2}[r["state"]])
                 part.append(f"{icon} {a.safe(r['name'])} : " + (f"{r['files']} fichiers, {a.size(r['bytes'])} copiés" if r["state"] == "ok" else a.safe(r["msg"])[:150]))
         L.append(("Sauvegardes", part or ["Désactivées"]))
-        # pannes en cours et de la nuit
         opened = [v.get("title") or "Panne" for k, v in a.open.items() if v.get("sent") and not k.startswith("health:")]
         bad = [r["text"] for r in q("SELECT text FROM events WHERE ts>? AND kind IN('service','down','net') AND (text LIKE '%ne répond plus%') ORDER BY ts", since)]
         part = [f"❌ {t}, toujours en cours" for t in opened]
@@ -334,7 +328,6 @@ class Night:
         if n["up"] is not None:
             up(1 if n["lost"] > 300 else 0)
             L.append(("Internet", [("✅ Aucune coupure" if not n["cuts"] else f"⚠️ {len(n['cuts'])} coupure(s), {a.dur(n['lost'])} au total") + (f", {n['ms']:.0f} ms" if n["ms"] else "")]))
-        # machines
         part = []
         for i, m in mon.machines.items():
             r, name = m["report"], a.safe(mon.label(i))

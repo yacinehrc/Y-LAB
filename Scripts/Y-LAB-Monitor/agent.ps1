@@ -31,7 +31,6 @@ public static class YlabResolver {
     $script:pc.Open()
   } catch { $script:pc = $null; "$(Get-Date) capteurs : $_" | Out-File (Join-Path $PSScriptRoot 'erreur.txt') }
 }
-# ---- Sauvegarde vers le DAS. En C# : bien plus rapide que PowerShell, et compatible avec PowerShell 5.1
 Add-Type -IgnoreWarnings -TypeDefinition @'
 using System; using System.Collections.Generic; using System.IO; using System.Net; using System.Text;
 using System.Runtime.InteropServices; using System.Threading;
@@ -151,7 +150,6 @@ public static class YlabBackup {
 $folderKeys = @{ documents = 'Personal'; desktop = 'Desktop'; pictures = 'My Pictures'; videos = 'My Video'; downloads = '{374DE290-123F-4565-9164-39C4925E467B}' }
 
 function Get-Sources($folders) {
-  # Dossiers de chaque compte, meme deplaces dans OneDrive ou sur un autre disque, et meme sans session ouverte
   $out = @(); $people = @(Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special -and $_.LocalPath -and (Test-Path (Join-Path $_.LocalPath 'NTUSER.DAT')) })
   foreach ($u in $people) {
     $hive = $u.SID; $mine = $false
@@ -173,7 +171,6 @@ function Get-Sources($folders) {
 }
 
 function Invoke-Task($t) {
-  # Seul ordre accepte ici : la sauvegarde
   if ($t.do -cne 'backup' -or "$($t.session)" -notmatch '^[0-9a-f]{32}$') { return }
   if ([YlabBackup]::Running) { return }
   $url = 'http://' + ([Uri]$Server).Host + ':' + [int]$t.port + '/s/' + $t.session
@@ -314,7 +311,6 @@ while ($true) {
     $r = Invoke-RestMethod "$($Server.TrimEnd('/'))/api/push" -Method Post -Body $body -ContentType 'application/json' -Headers @{ 'X-Token' = $Token } -TimeoutSec 10 -ErrorAction Stop
     [YlabBackup]::Forget(@($m.done).Count)
     foreach ($t in @($r.tasks)) { if ($t) { Invoke-Task $t } }
-    # Ordre du dashboard. 15 secondes pour enregistrer ; "shutdown /a" annule.
     if ($r.command -ceq 'off') { & "$env:SystemRoot\System32\shutdown.exe" /s /t 15 /c 'Extinction demandee depuis le dashboard Y-LAB' }
     elseif ($r.command -ceq 'reboot') { & "$env:SystemRoot\System32\shutdown.exe" /r /t 15 /c 'Redemarrage demande depuis le dashboard Y-LAB' }
     if ($r.interval) { $wait = [math]::Min([math]::Max([int]$r.interval, 2), 60) }

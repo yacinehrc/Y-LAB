@@ -1,0 +1,15 @@
+name: Vérification des scripts
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck sur les scripts Bash
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+      - name: Compilation des scripts Python
+        run: git ls-files -z '*.py' ':!Scripts/Y-LAB-Monitor/lib' | xargs -0 python3 -m py_compile

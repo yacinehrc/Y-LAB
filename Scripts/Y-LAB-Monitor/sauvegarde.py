@@ -12,11 +12,10 @@ from pathlib import Path
 CONF = Path(os.environ.get("YLAB_SAUVEGARDE", "/var/lib/ylab-sauvegarde/config.json"))
 NAME = re.compile(r"[^/\\:*?\"<>|\x00-\x1f]{1,60}")
 STAMP = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}h\d{2}(?:-\d+)?")
-VAULT = Path("/usr/local/sbin/sauvegarde-coffre")      # copie vérifiée de Vaultwarden, installée par sauvegarde-coffre.sh
+VAULT = Path("/usr/local/sbin/sauvegarde-coffre")
 TMP = ".en-cours"
-SPARE = 0.05                    # part du disque toujours laissée libre
-IDLE = 900                      # un PC muet aussi longtemps : sauvegarde interrompue
-# Lisibles par le partage / réservés à root (mots de passe, clés)
+SPARE = 0.05
+IDLE = 900
 DOCS = Path("/srv/stockage/documents")
 COPIE = Path("/var/backups/ylab-documents")
 SHOWN = ["/var/www", "/home", str(DOCS), "/srv", "/var/lib/gitea"]
@@ -39,7 +38,7 @@ def size(b):
 
 def expired(names, days, weeks):
     """Versions à effacer : on garde la dernière de chaque jour sur `days` jours, puis de chaque semaine sur `weeks` semaines."""
-    keep, d, w = set(sorted(n for n in names if STAMP.fullmatch(n))[-3:]), [], []       # et toujours les 3 dernières
+    keep, d, w = set(sorted(n for n in names if STAMP.fullmatch(n))[-3:]), [], []
     for n in sorted((n for n in names if STAMP.fullmatch(n)), reverse=True):
         day = datetime.date.fromisoformat(n[:10])
         if day not in d and len(d) < days:
@@ -59,7 +58,7 @@ class Job:
         self.state, self.msg, self.step = "encours", "", "Préparation"
         self.done = self.total = self.files = self.new = self.bytes = 0
         self.warn, self.lock, self.items, self.busy, self.local = [], threading.RLock(), None, 0, False
-        self.parts = []                 # ce que contient la sauvegarde : [[nom, octets, précision]]
+        self.parts = []
         self.base = store.root / folder
         self.tmp = self.base / TMP
 
@@ -88,7 +87,6 @@ class Job:
             os.sync()
             self.tmp.rename(self.base / n)
             self.version = n
-            # On n'efface d'anciennes versions qu'après une sauvegarde réussie.
             for old in expired([p.name for p in self.base.iterdir()], self.days, self.weeks):
                 shutil.rmtree(self.base / old, ignore_errors=True)
             self.state = "partiel" if self.warn else "ok"
@@ -178,7 +176,6 @@ class Store:
                     j.fail("interrompue : l'ordinateur ne répond plus")
 
 
-# ------------------------------------------------------------------ ce serveur
 def sh(cmd, **k):
     return subprocess.run(cmd, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, **k)
 
@@ -205,11 +202,10 @@ def local(j):
                 j.warn += [x[:160] for x in r.stderr.decode("utf-8", "replace").splitlines() if x.strip()][:5]
             elif b"No space left" in r.stderr:
                 raise Stop(f"le disque {st.disk} est plein")
-            elif r.returncode not in (0, 24):                # 24 : un fichier a disparu pendant la copie, normal
+            elif r.returncode not in (0, 24):
                 raise Stop(f"copie de {name} impossible : " + r.stderr.decode("utf-8", "replace").strip()[-250:])
             n = lambda k: int(re.sub(r"\D", "", (re.search(k + r": ([\d,.]+)", txt) or [0, "0"])[1]) or 0)
             j.files, j.new, j.bytes = j.files + n("Number of files"), j.new + n("Number of regular files transferred"), j.bytes + n("Total transferred file size")
-            # Droits d'origine, pour pouvoir tout remettre en place
             with gzip.open(j.tmp / f"droits-{name}.txt.gz", "wb") as f:
                 p = subprocess.Popen(["find", *src, "-xdev", "-printf", "%m %U:%G %u:%g %p\\n"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 shutil.copyfileobj(p.stdout, f)
@@ -334,7 +330,7 @@ def databases(j, env):
             tail = (tail + b)[-300:]
     p.wait()
     t.join()
-    os.chmod(out, 0o600)                 # contient les mots de passe des comptes de la base
+    os.chmod(out, 0o600)
     if p.returncode or b"Dump completed" not in tail:
         out.unlink()
         j.warn.append("bases MariaDB : " + (errs[0].decode("utf-8", "replace").strip()[-150:] or "copie incomplète"))
@@ -378,7 +374,7 @@ def containers(j, env):
         return
     d = j.tmp / "Conteneurs"
     if items:
-        d.mkdir(mode=0o700)            # un conteneur renferme ses mots de passe et ses clés : root seulement
+        d.mkdir(mode=0o700)
         os.chmod(d, 0o700)
     for c in items:
         name = c["name"]
@@ -399,7 +395,6 @@ def containers(j, env):
             j.parts.append([f"Conteneur {name}", out.stat().st_size, "compressé"])
 
 
-# ------------------------------------------------------------------ autres ordinateurs
 def safe_path(rel):
     parts = rel.split("/")
     if not rel or "\0" in rel or any(p in ("", ".", "..") or len(p.encode("utf-8", "surrogatepass")) > 255 for p in parts) or parts[0].startswith(".infos"):
@@ -481,7 +476,7 @@ def take_file(j, i, stream, length):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version, timeout, store = "HTTP/1.1", 300, None
-    disable_nagle_algorithm = True            # sinon 40 ms d'attente par fichier
+    disable_nagle_algorithm = True
 
     def log_message(self, *a):
         pass
@@ -552,7 +547,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             self.out(409, {"error": str(e)})
         except (ConnectionError, TimeoutError):
-            self.close_connection = True               # le PC réessaie, sinon la veille ferme la sauvegarde
+            self.close_connection = True
         except OSError as e:
             if j:
                 j.fail(f"erreur du disque : {e.strerror or e}")
@@ -570,7 +565,7 @@ class Server(http.server.ThreadingHTTPServer):
 def main():
     os.umask(0o027)
     Handler.store = st = Store()
-    for d in st.root.glob("*/*/Conteneurs") if os.path.ismount(st.disk) else []:       # versions faites avant cette protection
+    for d in st.root.glob("*/*/Conteneurs") if os.path.ismount(st.disk) else []:
         os.chmod(d, 0o700)
         for f in d.iterdir():
             os.chmod(f, 0o600)

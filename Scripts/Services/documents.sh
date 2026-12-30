@@ -117,10 +117,10 @@ if [ -f /etc/fbq-premier.env ]; then sleep 3; rm /etc/fbq-premier.env; systemctl
 runuser -u fbq -- sh -c 'touch /documents/.test && rm /documents/.test' && echo "Ecriture sur le DAS : OK"
 
 echo "== ONLYOFFICE (gros telechargement, plusieurs minutes)"
-docker pull -q onlyoffice/documentserver:latest
+docker pull -q onlyoffice/documentserver:10.0.0.1
 docker rm -f -v onlyoffice >/dev/null 2>&1 || true
 . /etc/fbq.env
-JWT_SECRET=$FILEBROWSER_ONLYOFFICE_SECRET docker run -d --name onlyoffice --restart unless-stopped --network host -e JWT_ENABLED=true -e JWT_SECRET -e ALLOW_PRIVATE_IP_ADDRESS=true onlyoffice/documentserver:latest >/dev/null
+JWT_SECRET=$FILEBROWSER_ONLYOFFICE_SECRET docker run -d --name onlyoffice --restart unless-stopped --network host -e JWT_ENABLED=true -e JWT_SECRET -e ALLOW_PRIVATE_IP_ADDRESS=true onlyoffice/documentserver:10.0.0.1 >/dev/null
 echo "Demarrage d'ONLYOFFICE, patiente..."
 for _ in $(seq 100); do [ "$(curl -s -m 5 http://127.0.0.1/healthcheck)" = true ] && { echo "ONLYOFFICE : OK"; exit 0; }; sleep 5; done
 echo "ONLYOFFICE ne repond pas"; docker logs --tail 30 onlyoffice; exit 1
