@@ -1,7 +1,6 @@
 """Alertes Discord : un message quand quelque chose ne fonctionne plus, un autre quand c'est réparé."""
 import http.client, json, re, threading, time, urllib.error, urllib.request
 from collections import deque
-from urllib.parse import urlsplit
 
 DISCORD = "https://discord.com"
 KINDS = {"service": "Un service ne répond plus", "machine": "Une machine toujours allumée ne répond plus",
@@ -194,10 +193,9 @@ class Alerts:
     def problems(self):
         """({clé: (titre, détail, titre une fois réparé)}, clés dont on ne sait rien pour l'instant)"""
         mon, now, bad, unknown = self.mon, time.time(), {}, set()
-        asleep = {m["report"].get("ip") for i, m in mon.machines.items() if not m["online"] and not self.watched(i)}
         for s in mon.services.items:
             key, st = "service:" + s["id"], mon.services.status.get(s["id"])
-            if st is None or (not st["up"] and urlsplit(s["url"]).hostname in asleep):
+            if st is None or (not st["up"] and (st.get("off") or mon.services.asleep(s["url"]))):
                 unknown.add(key)
             elif not st["up"]:
                 bad[key] = (f"{safe(s['name'])} ne répond plus", f"{st['why'][:1].upper() + st['why'][1:]}.\n{s['url']}", f"{safe(s['name'])} fonctionne de nouveau")
@@ -226,7 +224,9 @@ class Alerts:
                     bad[key] = (f"{name} : disque presque plein", f"{safe(f['mount'])} est rempli à {p:.0f} %.", f"{name} : {safe(f['mount'])} a de nouveau de la place")
         if mon.has_switch and mon.switch_error and now - max(mon.switch_seen, self.started) > 20:
             bad["switch:"] = ("Le switch n'est plus lisible", safe(mon.switch_error)[:1].upper() + safe(mon.switch_error)[1:] + ".", "Le switch est de nouveau lisible")
-        if self.relay_seen and self.relay_bad >= 2:
+        if self.relay_seen and self.relay_bad and mon.services.asleep(mon.ia.cfg["url"]):
+            unknown.add("ia:")
+        elif self.relay_seen and self.relay_bad >= 2:
             bad["ia:"] = ("Le relais de l'IA ne répond plus", "Sur le serveur : `systemctl status ia-reveil`", "Le relais de l'IA fonctionne de nouveau")
         return bad, unknown
 

@@ -58,7 +58,7 @@ endpoints:
         description: "Le HP ne repond plus : tous les services sont coupes"
   - name: Y-LAB Monitor
     group: Services
-    url: "http://$HP:8099/"
+    url: "http://127.0.0.1:8099/"
     interval: 60s
     conditions: ["[CONNECTED] == true", "[STATUS] < 500"]
     alerts:

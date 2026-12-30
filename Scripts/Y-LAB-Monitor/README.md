@@ -7,6 +7,7 @@ L'idée et le schéma général sont dans le [README principal](../../README.md#
 ## Sommaire
 
 - [Installation](#installation)
+- [Déplacer le tableau de bord sur une autre machine](#déplacer-le-tableau-de-bord-sur-une-autre-machine)
 - [Détection d'un nouvel appareil](#détection-dun-nouvel-appareil)
 - [Services](#services)
 - [Internet](#internet)
@@ -30,13 +31,15 @@ L'idée et le schéma général sont dans le [README principal](../../README.md#
 
 Le switch doit être un **Tenda TEG2205D** (testé avec le firmware V64.47.11.70). Un autre modèle demanderait d'adapter la classe `TendaSwitch`. Sans switch compatible, le reste fonctionne avec un simple balayage du réseau.
 
-**1. Copier le dossier sur le HP EliteDesk 800 G3 Mini :**
+Le tableau de bord peut tourner sur une autre machine que celle du DAS. Chez moi, il est sur le Dell Wyse 3040, et le DAS est branché au HP EliteDesk 800 G3 Mini. L'installer d'abord sur la machine du DAS, puis le [déplacer](#déplacer-le-tableau-de-bord-sur-une-autre-machine).
+
+**1. Copier le dossier sur la machine du DAS :**
 
 ```bash
 scp -r Scripts/Y-LAB-Monitor USER@XX.XX.XX.XX:ylab-monitor
 ```
 
-**2. Sur le HP EliteDesk 800 G3 Mini :**
+**2. Sur cette machine :**
 
 ```bash
 cd ~/ylab-monitor
@@ -51,7 +54,7 @@ Pour changer un mot de passe plus tard : `sudo ylab-setup`.
 
 Sur un Debian minimal, installer d'abord `curl` et `sudo`. Sur Proxmox, connecté en root, retirer `sudo` de la commande.
 
-**Mettre à jour** — copier la nouvelle version, puis relancer `sudo bash install-serveur.sh`. Les noms, les mots de passe et l'historique sont conservés. Relancer aussi la commande d'installation de l'agent sur les autres machines.
+**Mettre à jour** — copier la nouvelle version sur le Dell Wyse 3040, puis y relancer `sudo bash install-serveur.sh`. Faire la même chose sur le HP EliteDesk 800 G3 Mini : le script y met seulement à jour la sauvegarde et l'agent. Les noms, les mots de passe et l'historique sont conservés. Relancer aussi la commande d'installation de l'agent sur les autres machines.
 
 La version d'avant les services et l'IA est gardée dans `/opt/ylab-monitor.avant`. Pour y revenir :
 
@@ -60,8 +63,6 @@ sudo rm -r /opt/ylab-monitor && sudo mv /opt/ylab-monitor.avant /opt/ylab-monito
 sudo systemctl restart ylab-monitor
 ```
 
-**Déménager le serveur** — l'installer sur la nouvelle machine, puis relancer la commande d'agent de chaque machine : elle remplace l'ancienne adresse. Pour garder les noms et l'historique, arrêter `ylab-monitor` des deux côtés et copier `/var/lib/ylab-monitor` avant (puis `sudo chown -R ylab:ylab /var/lib/ylab-monitor`).
-
 ### Essayer sur Windows
 
 1. Installer Python depuis python.org.
@@ -69,6 +70,51 @@ sudo systemctl restart ylab-monitor
 3. Double-cliquer sur `Installer-agent-Windows.bat` et répondre `O` à la question sur les capteurs.
 
 Si Windows demande une autorisation réseau pour Python, l'accepter pour les réseaux privés, sinon les autres machines ne pourront pas envoyer leurs mesures.
+
+---
+
+## Déplacer le tableau de bord sur une autre machine
+
+[`demenager.sh`](./demenager.sh) déplace le tableau de bord avec ses réglages et son historique. Le DAS, la sauvegarde et le relais IA restent sur l'ancienne machine, et la nouvelle les commande à distance.
+
+| Élément | Machine |
+| --- | --- |
+| Tableau de bord, historique, alertes, résumé Discord et Domotique | Dell Wyse 3040 |
+| DAS et service de sauvegarde | HP EliteDesk 800 G3 Mini |
+| Relais IA | HP EliteDesk 800 G3 Mini |
+
+Copier d'abord le dossier sur les deux machines, puis :
+
+**1. Sur l'ancienne**, avec l'adresse de la nouvelle :
+
+```bash
+sudo bash demenager.sh depart XX.XX.XX.XX
+```
+
+**2. Copier `ylab-demenagement.tar`** sur la nouvelle, dans le dossier du tableau de bord. Le script affiche où il se trouve.
+
+> Cette archive contient des secrets : ne jamais la publier. `arrivee` supprime la copie de la nouvelle machine à la fin. Celle de l'ancienne est à supprimer à la main.
+
+**3. Sur la nouvelle :**
+
+```bash
+sudo bash demenager.sh arrivee ylab-demenagement.tar
+```
+
+Le script vérifie ensuite la sauvegarde, le relais IA et l'adresse de chaque service.
+
+**4. Sur les autres ordinateurs**, relancer la commande d'installation de l'agent affichée par le nouveau tableau de bord.
+
+**Annuler** — arrêter le tableau de bord sur la nouvelle machine, puis le relancer sur l'ancienne. Il reprend ses réglages d'avant le déménagement :
+
+```bash
+sudo systemctl disable --now ylab-monitor
+sudo bash demenager.sh retour
+```
+
+La première commande se lance sur la nouvelle machine, la seconde sur l'ancienne.
+
+> Le tableau de bord fonctionne en réel sur le Dell Wyse 3040. Le retour en arrière, le réveil du HP EliteDesk 800 G3 Mini avant une sauvegarde et la surveillance par `garde.py` n'ont été testés que sur deux machines simulées.
 
 ---
 
@@ -109,9 +155,10 @@ Le port qui mène à la Box Internet regroupe tous les appareils situés derriè
 La barre de gauche contient cinq menus dépliables : **Services**, **Sauvegardes**, **Internet**, **Domotique** et **Consommation**. Le titre ouvre la page, le chevron déplie ou replie, et une pastille rouge compte les problèmes.
 
 - **État** — pastille verte : le service répond. Rouge : il ne répond pas, avec la raison au survol
+- **Éteint** — sa machine a été éteinte exprès. Le tableau de bord n'envoie pas d'alerte, et ce temps n'est pas compté dans la disponibilité
 - **Modifier** — le crayon change le nom, l'adresse, le logo et l'ordre, ou supprime le service
 - **Ajouter** — le logo est choisi d'après le nom, sinon récupéré sur le site. Une image peut aussi être importée
-- **Adresses** — un service du serveur est ouvert avec l'adresse utilisée pour afficher le tableau de bord. Les liens fonctionnent donc chez moi comme par Tailscale
+- **Adresses** — un service installé sur la même machine que le tableau de bord est ouvert avec l'adresse utilisée pour afficher le tableau de bord. Son lien fonctionne donc chez moi comme par Tailscale. Les services des autres machines gardent leur propre adresse
 - **Disponibilité** — la page Services l'affiche sur 30 jours
 - **Redémarrage** — limité à la liste `UNITS` de `agent.py`. SSH et le réseau n'en font pas partie, pour ne pas perdre l'accès au serveur
 
@@ -172,6 +219,7 @@ sudo systemctl enable --now wol
 
 Le bouton « Demander à l'IA » ouvre une discussion avec l'IA locale, à travers le [relais](../HP-EliteDesk-800-G3-Mini/README.md) (port 11435). Chaque question part avec un relevé du homelab : services, machines, températures, switch, électricité et journal.
 
+- **Le HP EliteDesk 800 G3 Mini doit être allumé** : le relais tourne dessus. Sinon, le panneau l'indique
 - **Ouvrir le panneau n'allume pas le PC Gamer & IA**, seule une question l'allume. « Arrêter » coupe la réponse, mais un PC en train de s'allumer continue de démarrer
 - **L'IA propose, je confirme** : elle peut suggérer d'ouvrir, d'ajouter ou de modifier un service, ou de renommer un appareil ou un port. Rien ne change sans un clic
 - **Actions limitées** : elle ne peut rien supprimer, redémarrer ou installer
@@ -180,14 +228,19 @@ Le bouton « Demander à l'IA » ouvre une discussion avec l'IA locale, à trave
 Pour un autre modèle ou une autre adresse de relais, ajouter dans `/var/lib/ylab-monitor/config.json`, puis lancer `sudo systemctl restart ylab-monitor` :
 
 ```json
-"ia": { "url": "http://127.0.0.1:11435", "model": "qwen3.5:9b" }
+"ia": { "url": "http://XX.XX.XX.XX:11435", "model": "qwen3.5:9b" }
 ```
 
 ---
 
 ## Sauvegardes
 
-Chaque soir à 19 h 30, les ordinateurs sont copiés l'un après l'autre sur un disque du DAS, dans `Sauvegarde/<ordinateur>/<date>/`.
+Chaque soir à 19 h 30, les ordinateurs sont copiés l'un après l'autre sur un disque du DAS, dans `Sauvegarde/<ordinateur>/<date>/`. Le Dell Wyse 3040 commande la sauvegarde, et chaque ordinateur envoie ses fichiers directement au HP EliteDesk 800 G3 Mini.
+
+Si le HP EliteDesk 800 G3 Mini est éteint, il est réveillé avant la sauvegarde, puis le tableau de bord attend les disques du DAS, 5 minutes au maximum. Il reste ensuite allumé. Ce réveil se désactive dans la page Sauvegardes.
+
+- **DAS** — il doit être allumé : le tableau de bord peut réveiller le HP EliteDesk 800 G3 Mini, pas le DAS
+- **Dell Wyse 3040** — ses réglages actuels ne sont pas encore inclus dans la sauvegarde du DAS
 
 | HP EliteDesk 800 G3 Mini | Copié ? |
 | --- | --- |
@@ -304,7 +357,9 @@ Un message arrive sur Discord quand quelque chose tombe en panne, puis un autre 
 
 Le délai évite un message pour un simple redémarrage, et chaque type d'alerte peut être désactivé. Rien n'est envoyé pendant les 3 minutes qui suivent le démarrage du tableau de bord.
 
-**Limite** — si le HP EliteDesk 800 G3 Mini s'éteint ou perd Internet, il ne peut pas prévenir sur le moment. Après une coupure Internet, les messages partent au retour de la connexion, avec l'heure de la panne. Après un arrêt de plus de 5 minutes, il indique combien de temps il a duré.
+**Limite** — si le Dell Wyse 3040 s'éteint ou perd Internet, le tableau de bord ne peut pas prévenir sur le moment. Après une coupure Internet, les messages partent au retour de la connexion, avec l'heure de la panne. Après un arrêt de plus de 5 minutes, il indique combien de temps il a duré.
+
+**Surveillance croisée** — sur le HP EliteDesk 800 G3 Mini, `garde.py` vérifie le tableau de bord toutes les 2 minutes et prévient sur Discord après 3 échecs. Si les deux machines sont éteintes en même temps, personne ne prévient.
 
 **Activation :**
 
@@ -359,13 +414,15 @@ L'installateur Windows propose d'installer LibreHardwareMonitor, PawnIO et smart
 | [`alertes.py`](./alertes.py) | Détecte les pannes et envoie les messages sur Discord |
 | [`allumage.py`](./allumage.py) | Allume les machines par Wake-on-LAN, les éteint et les redémarre |
 | [`nuit.py`](./nuit.py) | Lance les sauvegardes et envoie le résumé, aux heures choisies dans la page Sauvegardes (3 h et 8 h au départ) |
-| [`sauvegarde.py`](./sauvegarde.py) | Service séparé qui écrit et gère les versions |
+| [`sauvegarde.py`](./sauvegarde.py) | Service séparé, sur la machine du DAS, qui écrit et gère les versions |
 | [`internet.py`](./internet.py) | Mesure la connexion, les coupures et le débit |
 | [`taches.py`](./taches.py) | Transmet les ordres aux agents et suit leur résultat |
 | [`domotique.py`](./domotique.py) | Pilote les lumières sur le réseau local |
 | [`lib/`](./lib) | Bibliothèque TinyTuya, avec sa licence |
 | [`agent.py`](./agent.py), [`agent.ps1`](./agent.ps1) | Agents Linux et Windows : envoient les mesures et exécutent les ordres autorisés |
 | [`install-serveur.sh`](./install-serveur.sh) | Installe le serveur comme service systemd |
+| [`demenager.sh`](./demenager.sh) | Déplace le tableau de bord sur une autre machine, ou annule le déménagement |
+| [`garde.py`](./garde.py) | Prévient depuis l'ancienne machine si le tableau de bord ne répond plus |
 | [`install-agent.sh`](./install-agent.sh), [`install-agent.ps1`](./install-agent.ps1) | Installent l'agent sur Linux et sur Windows |
 | [`Demarrer-Windows.bat`](./Demarrer-Windows.bat) | Lance le serveur sur Windows, sans installation |
 | [`Installer-agent-Windows.bat`](./Installer-agent-Windows.bat) | Lance l'installation de l'agent Windows |

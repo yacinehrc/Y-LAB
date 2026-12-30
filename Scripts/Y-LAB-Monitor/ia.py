@@ -146,11 +146,16 @@ class Assistant:
         except ValueError:
             return r.status, {}
 
+    def silent(self):
+        off = self.mon.services.asleep(self.cfg["url"])
+        return f"L'IA passe par {off}, qui est éteint ou démarre. Allume-le puis réessaie." if off else \
+            "Le relais IA ne répond pas sur le serveur. Vérifie avec : systemctl status ia-reveil"
+
     def models(self):
         """La liste vient du cache du relais : elle n'allume pas le PC."""
         code, d = self.ask("/api/tags")
         if code == 403:
-            raise Refus("Le relais IA refuse le dashboard. Ils doivent tourner sur la même machine.")
+            raise Refus("Le relais IA refuse le dashboard : ajoute son adresse à ALLOW dans /etc/default/ia-reveil.")
         names = [m.get("name") for m in d.get("models") or [] if m.get("name")]
         return [n for n in names if "embed" not in n] or [self.cfg["model"]]
 
@@ -168,7 +173,7 @@ class Assistant:
         except Refus as e:
             return {"state": "erreur", "error": str(e)}
         except (OSError, http.client.HTTPException):
-            return {"state": "erreur", "error": "Le relais IA ne répond pas sur le serveur. Vérifie avec : systemctl status ia-reveil"}
+            return {"state": "erreur", "error": self.silent()}
         return {"state": "pret" if loaded else "allume" if on else "eteint", "models": names, "model": model, "loaded": loaded}
 
     # -- état du homelab, en texte court pour un petit modèle
@@ -331,7 +336,7 @@ class Assistant:
             woken = self.ready(model, send)
             _, caps = self.show(model)
         except (OSError, http.client.HTTPException) as e:
-            raise Refus("Le relais IA ne répond pas sur le serveur. Vérifie avec : systemctl status ia-reveil") from e
+            raise Refus(self.silent()) from e
         send({"t": "step", "step": "answer", "s": 0})
         q = msgs[-1]
         q["content"] = self.snapshot(woken) + "\n\nQUESTION DE L'UTILISATEUR\n" + q["content"]

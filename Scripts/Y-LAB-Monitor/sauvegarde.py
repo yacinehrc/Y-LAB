@@ -5,7 +5,7 @@
 
 Un fichier inchangé d'une nuit à l'autre n'occupe la place qu'une fois (lien physique). Les fichiers appartiennent
 à root : on les lit par le partage, mais un virus sur un PC ne peut ni les modifier ni les effacer.
-Le dashboard commande par 127.0.0.1 avec une clé. Les autres PC déposent leurs fichiers avec un accès à usage unique."""
+Le dashboard commande avec une clé, depuis cette machine ou une adresse autorisée (« autorises » dans config.json). Les autres PC déposent leurs fichiers avec un accès à usage unique."""
 import datetime, grp, gzip, hmac, http.server, json, os, re, secrets, shutil, sqlite3, subprocess, threading, time
 from pathlib import Path
 
@@ -111,6 +111,7 @@ class Store:
     def __init__(self):
         c = json.loads(CONF.read_text("utf-8"))
         self.disk, self.key = Path(c["disque"]), c["cle"]
+        self.allow = {"127.0.0.1", *c.get("autorises", [])}
         self.root = self.disk / "Sauvegarde"
         try:
             self.gid = grp.getgrnam(c.get("lecteur") or "root").gr_gid
@@ -490,7 +491,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def admin(self):
-        return self.client_address[0] == "127.0.0.1" and hmac.compare_digest((self.headers.get("X-Cle") or "").encode(), self.store.key.encode())
+        return self.client_address[0] in self.store.allow and hmac.compare_digest((self.headers.get("X-Cle") or "").encode(), self.store.key.encode())
 
     def do_GET(self):
         self.out(200, self.store.state()) if self.path == "/etat" and self.admin() else self.out(404, {"error": "inconnu"})

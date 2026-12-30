@@ -2,6 +2,13 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Lance : sudo bash install-serveur.sh"; exit 1; }
 cd "$(dirname "$0")"
+if [ -f /etc/ylab-deplace ]; then
+  DASH=$(cat /etc/ylab-deplace)
+  echo "Le dashboard tourne sur $DASH : ici, je mets seulement à jour la sauvegarde et l'agent."
+  if [ -d /opt/ylab-sauvegarde ]; then cp sauvegarde.py /opt/ylab-sauvegarde/; systemctl restart ylab-sauvegarde; fi
+  if [ -d /opt/ylab-agent ]; then cp agent.py /opt/ylab-agent/; systemctl restart ylab-agent; fi
+  echo "Terminé."; exit 0
+fi
 apt-get install -y --no-install-recommends python3 iproute2 ieee-data curl rsync python3-cryptography
 id ylab >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin ylab
 if [ -f /opt/ylab-monitor/server.py ] && [ ! -f /opt/ylab-monitor/ia.py ] && [ ! -e /opt/ylab-monitor.avant ]; then
@@ -14,7 +21,8 @@ rm -rf /opt/ylab-monitor/lib; cp -R lib /opt/ylab-monitor/
 [ -f /var/lib/ylab-monitor/config.json ] || YLAB_DATA=/var/lib/ylab-monitor python3 /opt/ylab-monitor/server.py setup
 
 SAUV=/var/lib/ylab-sauvegarde
-if [ ! -f $SAUV/config.json ]; then
+DISTANT=$(python3 -c "import json;print(json.load(open('/var/lib/ylab-monitor/config.json')).get('sauvegarde',{}).get('hote',''))")
+if [ -z "$DISTANT" ] && [ ! -f $SAUV/config.json ]; then
   mapfile -t DISQUES < <(findmnt -rno TARGET -t ext4,xfs,btrfs | grep -Ev '^/(boot.*|var.*|home|usr.*|opt)?$' | sort || true)
   if [ ${#DISQUES[@]} -gt 0 ]; then
     echo; echo "Disques possibles pour les sauvegardes :"
@@ -35,7 +43,7 @@ PY2
     echo "Aucun disque de sauvegarde monté : relance ce script quand le DAS sera branché."
   fi
 fi
-if [ -f $SAUV/config.json ]; then
+if [ -z "$DISTANT" ] && [ -f $SAUV/config.json ]; then
   mkdir -p /opt/ylab-sauvegarde; cp sauvegarde.py /opt/ylab-sauvegarde/
   python3 - <<'PY2'
 import json, os
@@ -106,5 +114,5 @@ systemctl is-active --quiet ylab-monitor || { journalctl -u ylab-monitor -n 20 -
 TOKEN=$(python3 -c "import json;print(json.load(open('/var/lib/ylab-monitor/config.json'))['token'])")
 echo "Installation de l'agent sur cette machine…"
 bash /opt/ylab-monitor/install-agent.sh http://127.0.0.1:8099 "$TOKEN"
-[ ! -f $SAUV/config.json ] || systemctl is-active --quiet ylab-sauvegarde || { echo "Le service de sauvegarde ne démarre pas :"; journalctl -u ylab-sauvegarde -n 10 --no-pager; }
+[ -n "$DISTANT" ] || [ ! -f $SAUV/config.json ] || systemctl is-active --quiet ylab-sauvegarde || { echo "Le service de sauvegarde ne démarre pas :"; journalctl -u ylab-sauvegarde -n 10 --no-pager; }
 journalctl -u ylab-monitor -n 20 --no-pager -o cat | grep http | tail -1 || true

@@ -73,6 +73,11 @@ def net():
                                        "rx": int(rd(st + "rx_bytes") or 0), "tx": int(rd(st + "tx_bytes") or 0)}
 
 
+def addresses():
+    """Toutes les adresses de la machine, Tailscale compris : le dashboard sait ainsi quels services s'éteignent avec elle."""
+    return re.findall(r"inet (\d+\.\d+\.\d+\.\d+)/", run("ip", "-4", "-o", "addr", "show", "scope", "global"))[:20]
+
+
 def wol(card):
     """La carte réseau est-elle réglée pour rallumer la machine ? None si on ne sait pas."""
     return {"enabled": True, "disabled": False}.get(rd(f"/sys/class/net/{card}/device/power/wakeup"))
@@ -265,7 +270,7 @@ class Sampler:
              "watts": round((e - self.e) / 1e6 / dt, 1) if e is not None and self.e is not None and e >= self.e else None,
              "net": {"iface": n["iface"], "mbps": n["mbps"],
                      "rx": max(0, n["rx"] - self.net["rx"]) / dt if same else 0, "tx": max(0, n["tx"] - self.net["tx"]) / dt if same else 0},
-             "containers": containers(), "caps": 2, "units": units(), "ssh": ssh_attempts(), "updates": dict(UPDATES),
+             "containers": containers(), "caps": 3, "ips": addresses(), "units": units(), "ssh": ssh_attempts(), "updates": dict(UPDATES),
              "session": True, "done": list(DONE)}
         self.t, self.cpu, self.net, self.e = t, cpu, n, e
         return r
@@ -373,7 +378,8 @@ def sources(folders):
 
 
 def backup(t, server):
-    base, sid = f"{urlsplit(server).hostname}:{int(t['port'])}", re.sub(r"[^0-9a-f]", "", t["session"])
+    host = t["host"] if re.fullmatch(r"\d+(\.\d+){3}", str(t.get("host"))) else urlsplit(server).hostname
+    base, sid = f"{host}:{int(t['port'])}", re.sub(r"[^0-9a-f]", "", t["session"])
     files, lines, warn = [], [], []
     src = sources(t["folders"])
     for d, name in src:

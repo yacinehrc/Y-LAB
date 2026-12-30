@@ -173,7 +173,8 @@ function Get-Sources($folders) {
 function Invoke-Task($t) {
   if ($t.do -cne 'backup' -or "$($t.session)" -notmatch '^[0-9a-f]{32}$') { return }
   if ([YlabBackup]::Running) { return }
-  $url = 'http://' + ([Uri]$Server).Host + ':' + [int]$t.port + '/s/' + $t.session
+  $h = if ("$($t.host)" -match '^\d+(\.\d+){3}$') { "$($t.host)" } else { ([Uri]$Server).Host }
+  $url = 'http://' + $h + ':' + [int]$t.port + '/s/' + $t.session
   $src = @(Get-Sources $t.folders)
   [YlabBackup]::Start([string]$t.id, $url, [string[]]$src, [string[]]@())
 }
@@ -291,7 +292,7 @@ function Get-Sample {
   $fs = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object Size | ForEach-Object {
     @{ mount = $_.DeviceID; label = "$($_.VolumeName)"; fs = $_.FileSystem; total = [double]$_.Size; used = [double]($_.Size - $_.FreeSpace) } })
   $up = ((Get-Date) - $os.LastBootUpTime).TotalSeconds
-  @{ agent = 'windows'; power = 1; caps = 2; session = [bool](Get-Process explorer); done = @([YlabBackup]::Done() | ForEach-Object { @{ id = $_[0]; ok = ($_[1] -eq '1'); msg = $_[2] } }); host = $env:COMPUTERNAME; os = $os.Caption; kernel = $os.Version; product = $product
+  @{ agent = 'windows'; power = 1; caps = 3; session = [bool](Get-Process explorer); done = @([YlabBackup]::Done() | ForEach-Object { @{ id = $_[0]; ok = ($_[1] -eq '1'); msg = $_[2] } }); host = $env:COMPUTERNAME; os = $os.Caption; kernel = $os.Version; product = $product
      macs = $macs; ip = $ip; uptime = $up; lhm = [bool]@($temps | Where-Object { $_.comp -notin "Carte graphique", "Disque" }).Count
      cpu = @{ model = ($cpuInfo.Name -replace '\((R|TM)\)|CPU|@.*', '').Trim(); pct = [double]$total; cores = $cores; load = @() }
      mem = @{ total = [double]$os.TotalVisibleMemorySize * 1024; used = [double]($os.TotalVisibleMemorySize - $os.FreePhysicalMemory) * 1024 }

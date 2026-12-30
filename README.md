@@ -53,8 +53,8 @@ flowchart TB
 | --- | --- | --- | --- |
 | **Box Internet** | Accès à Internet et serveur DHCP | `192.168.1.1` | Allumée en permanence |
 | **Switch Tenda TEG2205D** | Relie toutes les machines en filaire | `192.168.1.30` | Allumé en permanence |
-| **HP EliteDesk 800 G3 Mini** | Projets, dépôts Git, fichiers, films, supervision et relais IA | `192.168.1.16` | Allumé en permanence |
-| **Dell Wyse 3040** | Surveillance du HP EliteDesk 800 G3 Mini, veille technologique et hébergement de sites statiques | `192.168.1.15` | Allumé en permanence |
+| **HP EliteDesk 800 G3 Mini** | Projets, dépôts Git, fichiers, films, sauvegardes et relais IA | `192.168.1.16` | Allumé en permanence |
+| **Dell Wyse 3040** | Supervision avec Y-LAB Monitor et Gatus, veille technologique et hébergement de sites statiques | `192.168.1.15` | Allumé en permanence |
 | **PC Gamer & IA** | Développement, jeux et IA locale | `192.168.1.21` | Allumé à la demande |
 
 Réseau `192.168.1.0/24`, masque `255.255.255.0`, passerelle `192.168.1.1`. Les adresses IP sont réservées sur la Box Internet avec des **baux DHCP statiques** : chaque adresse MAC reçoit toujours la même adresse IP, sans rien configurer sur les machines.
@@ -96,7 +96,7 @@ Le [site](https://y-lab.yacineharrache.fr/) montre les deux en 3D : la page **Ac
 | [**Dev Base**](https://dev-base.yacineharrache.fr/) | Mon environnement de développement : création d'applications web, simulation de requêtes HTTP, envoi de mes dépôts sur GitHub ou Gitea, possibilité de mettre des sites en ligne via un tunnel Cloudflare |
 | [**Gitea**](https://about.gitea.com/) | Hébergement de mes dépôts Git en local |
 | [**Beszel**](https://beszel.dev/) | Supervision : processeur, mémoire, disque et réseau |
-| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, consommation réelle, éclairage, accès à tous les services, sauvegardes et alertes Discord |
+| **Sauvegarde** | Copie mes données sur le DAS, sur ordre de Y-LAB Monitor |
 | [**Open WebUI**](https://openwebui.com/) | Interface de discussion avec l'IA locale |
 | [**Vaultwarden**](https://github.com/dani-garcia/vaultwarden) | Gestionnaire de mots de passe |
 | [**Jellyfin**](https://jellyfin.org/) | Films et séries |
@@ -142,12 +142,15 @@ flowchart LR
 
 | Service | Rôle |
 | --- | --- |
-| [**Gatus**](https://gatus.io/) | Vérifie que le HP EliteDesk 800 G3 Mini et ses services répondent |
+| [**Y-LAB Monitor**](#supervision--y-lab-monitor) | Mon tableau de bord en Python : ports du switch, nouveaux appareils, machines, électricité, consommation réelle, éclairage, accès à tous les services, sauvegardes et alertes Discord |
+| [**Gatus**](https://gatus.io/) | Vérifie que le HP EliteDesk 800 G3 Mini, ses services et Y-LAB Monitor répondent |
 | [**FreshRSS**](https://freshrss.org/) | Ma veille technologique, en privé |
 | [**Dev Base Mini**](https://dev-base.yacineharrache.fr/#mini) | Ma version légère de Dev Base, pour déposer un site et le mettre en ligne |
 | [**Caddy**](https://caddyserver.com/) | Serveur web pour mes sites statiques, relié à son propre tunnel Cloudflare |
 
-**Pourquoi Gatus en plus de Y-LAB Monitor ?** Y-LAB Monitor tourne sur le HP EliteDesk 800 G3 Mini : si cette machine tombe en panne, il ne peut pas prévenir. Gatus tourne sur une autre machine : il me prévient sur Discord si le HP EliteDesk 800 G3 Mini ou Y-LAB Monitor ne répond plus.
+**Pourquoi Y-LAB Monitor sur cette machine ?** Il reste disponible quand le HP EliteDesk 800 G3 Mini est éteint, et le Dell Wyse 3040 a assez de ressources : environ 1,4 Go de mémoire disponible sur 2 Go avant l'installation.
+
+**Pourquoi Gatus en plus de Y-LAB Monitor ?** Gatus me prévient sur Discord si le HP EliteDesk 800 G3 Mini ou Y-LAB Monitor ne répond plus. Les deux tournent sur le Dell Wyse 3040 : si cette machine tombe en panne, c'est le HP EliteDesk 800 G3 Mini qui prévient. Deux limites : si les deux machines sont éteintes en même temps, personne ne prévient, et Gatus envoie une alerte quand le HP EliteDesk 800 G3 Mini est éteint, même si c'est voulu.
 
 ![Dev Base Mini : la zone de dépôt et la liste des sites](./Images/15-dev-base-mini-sites.png)
 
@@ -208,9 +211,15 @@ flowchart LR
     S["Switch Tenda TEG2205D"]
     A1["Agent Linux<br/>agent.py"]
     A2["Agent Windows<br/>agent.ps1"]
-    subgraph HP["HP EliteDesk 800 G3 Mini"]
+    subgraph DELL["Dell Wyse 3040"]
         M["Serveur Y-LAB Monitor<br/>server.py"]
         D[("SQLite")]
+    end
+    subgraph HP["HP EliteDesk 800 G3 Mini"]
+        R["Relais IA"]
+        B["Sauvegarde"]
+        G["Surveillance<br/>garde.py"]
+        X[("DAS")]
     end
     W["Navigateur du PC Gamer & IA"]
     K["Stream Deck<br/>page Homelab"]
@@ -221,10 +230,13 @@ flowchart LR
     M -- "mise à jour en direct" --> W
     M -- "résumé" --> K
     M -- "pannes" --> C["Discord"]
-    M -- "questions" --> R["Relais IA"]
+    M -- "questions" --> R
     M -- "commandes" --> L["Barre LED Wi-Fi"]
     M -- "lit la consommation" --> E["Prises connectées Wi-Fi"]
-    M -- "chaque soir" --> B["Sauvegarde<br/>DAS et SSD"]
+    M -- "chaque soir" --> B
+    B --> X
+    G -- "vérifie" --> M
+    G -- "panne du tableau de bord" --> C
 ```
 
 **Détection** — le script lit les ports et les adresses MAC du switch toutes les 3 secondes quand un écran est ouvert. Une adresse MAC inconnue sur un port ouvre une alerte « Nouvel appareil », et je lui donne un nom.
@@ -271,7 +283,7 @@ Les autres difficultés sont dans le guide concerné : [Dell Wyse 3040](./Script
 | --- | --- |
 | **Aucun port ouvert** sur la Box Internet | L'administration à distance passe par le VPN Tailscale. Les sites que je rends publics passent par un tunnel Cloudflare, sans ouvrir de port |
 | **Pare-feu du PC Gamer & IA** | Seul le HP EliteDesk 800 G3 Mini peut joindre Ollama |
-| **Relais filtré** | Il refuse les machines du réseau local et n'accepte que le HP EliteDesk 800 G3 Mini et ses conteneurs. Il bloque aussi le téléchargement, la création et la suppression de modèles |
+| **Relais filtré** | Il n'accepte que le HP EliteDesk 800 G3 Mini, ses conteneurs et le Dell Wyse 3040. Les autres machines du réseau local sont refusées. Il bloque aussi le téléchargement, la création et la suppression de modèles |
 | **Moindre privilège** | Le relais et Open WebUI tournent avec des comptes de service sans droits administrateur |
 | **Isolation** | Open WebUI, Vaultwarden, Jellyfin, qBittorrent et l'ensemble FileBrowser et ONLYOFFICE ont chacun leur conteneur Incus, non privilégié |
 | **Sites publics à part** | Leur hébergement est sur le Dell Wyse 3040, une autre machine que celle de mes données |
@@ -283,6 +295,7 @@ Les autres difficultés sont dans le guide concerné : [Dell Wyse 3040](./Script
 | **Lien FileBrowser et ONLYOFFICE** | Protégé par un secret JWT, créé pendant l'installation |
 | **Switch en lecture seule** | Y-LAB Monitor se connecte et lit, il ne modifie aucun réglage |
 | **Tableau de bord protégé** | Mot de passe haché, blocage après 5 essais, jamais exposé sur Internet |
+| **Sauvegarde filtrée** | Elle n'obéit qu'au HP EliteDesk 800 G3 Mini et à l'adresse du Dell Wyse 3040, avec une clé |
 | **Sauvegardes protégées** | Elles appartiennent à l'administrateur, et chaque copie d'un ordinateur utilise un accès à usage unique |
 | **Lien Discord et jeton Cloudflare** | Ils restent sur les serveurs, lisibles par l'administrateur ou le service seulement, jamais envoyés à une page web |
 | **IA sans pouvoir direct** | Elle propose une action, qui n'est exécutée qu'après une confirmation |
@@ -328,7 +341,7 @@ Ce que je voulais faire au départ, et où j'en suis au 30 décembre 2026.
 | Héberger mes projets et mes dépôts Git chez moi | ✅ Atteint | Dev Base et Gitea tournent sur le HP EliteDesk 800 G3 Mini |
 | Utiliser une IA locale sans laisser le PC Gamer & IA allumé | ✅ Atteint | Le relais l'allume à la première question, puis il s'éteint tout seul |
 | Accéder au homelab à distance sans ouvrir de port | ✅ Atteint | Tailscale pour l'administration, Cloudflare pour les sites publics |
-| Être prévenu en cas de panne | ✅ Atteint | Y-LAB Monitor surveille le réseau, et Gatus surveille le HP EliteDesk 800 G3 Mini depuis une autre machine |
+| Être prévenu en cas de panne | ✅ Atteint | Surveillance croisée : le Dell Wyse 3040 surveille le HP EliteDesk 800 G3 Mini avec Y-LAB Monitor et Gatus, et le HP EliteDesk 800 G3 Mini surveille le tableau de bord |
 | Garder mes mots de passe et mes documents chez moi | ✅ Atteint | Vaultwarden, FileBrowser et ONLYOFFICE, sauvegardés chaque soir |
 | Séparer les sites publics de mes données | 🟠 En partie | L'hébergement est prêt sur le Dell Wyse 3040, mes sites sont encore à déplacer |
 | Héberger mes photos | ❌ Pas encore | J'ai retiré Immich du HP EliteDesk 800 G3 Mini, je préfère l'installer plus tard sur le Lenovo ThinkCentre M700 Tiny |
@@ -347,6 +360,7 @@ Je veux aussi :
 - relier l'IA locale à mes propres applications
 - déplacer mes sites statiques sur le Dell Wyse 3040
 - mesurer la consommation réelle du DAS et du Dell Wyse 3040
+- inclure les réglages du Dell Wyse 3040 dans la sauvegarde du DAS
 
 ---
 
@@ -356,7 +370,7 @@ Je veux aussi :
 | --- | --- |
 | [`Images/`](./Images) | Captures et images des README |
 | [`Schema/`](./Schema) | Réseau reproduit dans Packet Tracer, et réglages du switch |
-| [`Scripts/Dell-Wyse-3040/`](./Scripts/Dell-Wyse-3040) | Gatus, FreshRSS et hébergement des sites |
+| [`Scripts/Dell-Wyse-3040/`](./Scripts/Dell-Wyse-3040) | Préparation du Dell Wyse 3040, Gatus, FreshRSS et hébergement des sites |
 | [`Scripts/HP-EliteDesk-800-G3-Mini/`](./Scripts/HP-EliteDesk-800-G3-Mini) | Relais IA et Open WebUI |
 | [`Scripts/PC-Gamer-IA/`](./Scripts/PC-Gamer-IA) | Démarrage d'Ollama et extinction automatique |
 | [`Scripts/Services/`](./Scripts/Services) | Installation des services dans leurs conteneurs |

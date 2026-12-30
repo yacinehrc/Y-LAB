@@ -6,3 +6,5 @@ homelab.json
 *.db-wal
 *.db-shm
 *.env
+*.tar
+ylab-garde.json

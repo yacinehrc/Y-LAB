@@ -4,6 +4,7 @@ import http.client, json, re, threading, time
 PORT = 8098
 KEYS = {"documents": "Documents", "desktop": "Bureau", "pictures": "Images", "videos": "Vidéos", "downloads": "Téléchargements"}
 WAVES, WAVE_GAP, BOOT = 3, 20, 240
+DISKS = 300
 LATE = 3 * 3600
 
 
@@ -29,7 +30,7 @@ class Night:
     def __init__(self, mon):
         self.mon, self.running, self.current = mon, False, None
         mon.db.execute("CREATE TABLE IF NOT EXISTS backups(ts REAL, id TEXT, name TEXT, state TEXT, msg TEXT, files INT, bytes REAL, secs REAL)")
-        self.cfg = {"on": True, "hour": "03:00", "days": 7, "weeks": 4, "machines": {}, "brief": True, "briefHour": "08:00", **json.loads(mon.kv("night") or "{}")}
+        self.cfg = {"on": True, "hour": "03:00", "days": 7, "weeks": 4, "machines": {}, "brief": True, "briefHour": "08:00", "wakeHost": True, **json.loads(mon.kv("night") or "{}")}
         self.disk, self.disk_at = None, 0
         for k in ("hour", "briefHour"):
             if mon.kv("slot_" + k) is None:
@@ -38,20 +39,35 @@ class Night:
     def ready(self):
         return bool(self.mon.cfg.get("sauvegarde", {}).get("cle"))
 
+    def remote(self):
+        """Adresse du serveur qui porte le DAS, si ce n'est pas la machine du dashboard."""
+        h = self.mon.cfg.get("sauvegarde", {}).get("hote")
+        return h if h and h != "127.0.0.1" and h not in self.mon.services.own else None
+
+    def host(self):
+        """La machine qui porte le DAS."""
+        ip = self.remote()
+        return next((i for i, m in self.mon.machines.items() if (m["report"].get("ip") == ip if ip else self.mon.pw.is_self(i))), None)
+
+    def host_off(self):
+        """La machine du DAS, si elle est éteinte."""
+        h = self.host() if self.remote() else None
+        return h if h and not self.online(h) else None
+
     def machine(self, mid):
         """Réglages d'un ordinateur, avec des valeurs de départ."""
         r, saved = self.mon.machines[mid]["report"], self.cfg["machines"].get(mid, {})
-        me, label = self.mon.pw.is_self(mid), self.mon.label(mid)
+        me, label = mid == self.host(), self.mon.label(mid)
         brand = re.match(r"(HP|Lenovo|Dell|Asus|Acer|MSI)\b", label, re.I)
         name = brand[1] if brand else re.split(r"\s*[&/\\:*?\"<>|]", label)[0].strip() or label[:40]
         desk = r.get("agent") == "windows"
         return {"self": me, "on": saved.get("on", me or desk), "name": saved.get("name") or name,
                 "folders": saved.get("folders") or ([] if me else [{"key": k, "as": v} for k, v in KEYS.items()] if desk else []),
-                "ready": me or (r.get("caps") or 0) >= 2}
+                "ready": me or (r.get("caps") or 0) >= (3 if self.remote() else 2)}
 
     def update(self, d):
         c = json.loads(json.dumps(self.cfg))
-        for k in ("on", "brief"):
+        for k in ("on", "brief", "wakeHost"):
             if k in d:
                 c[k] = bool(d[k])
         for k in ("hour", "briefHour"):
@@ -92,7 +108,7 @@ class Night:
                 self.mon.kv("slot_" + k, slot(c[k])[0])
 
     def store(self, path, body=None):
-        c = http.client.HTTPConnection("127.0.0.1", self.mon.cfg.get("sauvegarde", {}).get("port", PORT), timeout=60)
+        c = http.client.HTTPConnection(self.remote() or "127.0.0.1", self.mon.cfg.get("sauvegarde", {}).get("port", PORT), timeout=60)
         try:
             c.request("POST" if body is not None else "GET", path, json.dumps(body) if body is not None else None, {"X-Cle": self.mon.cfg["sauvegarde"]["cle"]})
             r = c.getresponse()
@@ -109,7 +125,9 @@ class Night:
         try:
             self.disk = self.store("/etat") if self.ready() else None
         except ValueError as e:
-            self.disk = {"error": str(e)}
+            h = self.host() if self.remote() else None
+            off = h if h and (not self.online(h) or (self.mon.machines[h]["report"].get("uptime") or 0) < DISKS) else None
+            self.disk = {"folders": (self.disk or {}).get("folders", {}), "off": self.mon.label(off)} if off else {"error": str(e)}
         self.disk_at = time.time()
 
     def public(self):
@@ -117,8 +135,8 @@ class Night:
         for r in self.mon.db.execute("SELECT * FROM backups WHERE ts>? ORDER BY ts DESC LIMIT 200", (time.time() - 40 * 86400,)):
             last.setdefault(r["id"], []).append(dict(r))
         d = self.disk or {}
-        return {**{k: self.cfg[k] for k in ("on", "hour", "brief", "briefHour", "days", "weeks")}, "ready": self.ready(), "running": self.running, "current": self.current,
-                "keys": KEYS, "disk": {k: d.get(k) for k in ("disk", "mounted", "free", "total", "error")}, "folders": d.get("folders", {}),
+        return {**{k: self.cfg[k] for k in ("on", "hour", "brief", "briefHour", "days", "weeks", "wakeHost")}, "remote": bool(self.remote()), "ready": self.ready(), "running": self.running, "current": self.current,
+                "keys": KEYS, "disk": {k: d.get(k) for k in ("disk", "mounted", "free", "total", "error", "off")}, "folders": d.get("folders", {}),
                 "machines": {i: {**self.machine(i), "history": last.get(i, [])[:14]} for i in self.mon.machines}}
 
     def start(self, only=None, manual=False):
@@ -127,7 +145,7 @@ class Night:
         if not self.ready():
             raise ValueError("le service de sauvegarde n'est pas installé : relance install-serveur.sh")
         todo = [i for i in self.mon.machines if (i == only if only else self.machine(i)["on"])]
-        todo.sort(key=lambda i: not self.mon.pw.is_self(i))
+        todo.sort(key=lambda i: i != self.host())
         if not todo:
             raise ValueError("aucun ordinateur à sauvegarder")
         self.running = True
@@ -138,18 +156,21 @@ class Night:
         self.mon.dirty.set()
 
     def run(self, todo, manual):
-        results = []
+        stop = None
         try:
             for mid in todo:
                 t0 = time.time()
                 try:
-                    r = self.one(mid)
+                    if mid == todo[0]:
+                        stop = self.prepare()
+                        r = stop or self.one(mid)
+                    else:
+                        r = {"state": "ignore", "msg": stop["msg"]} if stop else self.one(mid)
                 except ValueError as e:
                     r = {"state": "echec", "msg": str(e)}
                 except Exception as e:
                     r = {"state": "echec", "msg": f"{type(e).__name__} {e}"}
                 r = {"files": None, "bytes": None, **r, "secs": time.time() - t0}
-                results.append((mid, r))
                 self.save(mid, r, manual)
         finally:
             self.running, self.current = False, None
@@ -174,6 +195,30 @@ class Night:
                 a.note("backup", f"🟢 Sauvegarde de {a.safe(name)} réussie" if r["state"] == "ok" else f"⚪ {a.safe(name)} n'a pas été sauvegardé",
                        f"{r['files']} fichiers, {size(r['bytes'])} copiés en {a.dur(r['secs'])}." if r["state"] == "ok" else a.safe(r["msg"]) + ".", "ok" if r["state"] == "ok" else "info")
 
+    def prepare(self):
+        """Le DAS est sur une autre machine : on la réveille s'il le faut, puis on attend ses disques. Rend un résultat si c'est impossible."""
+        h = self.host()
+        if not self.remote() or not h:
+            return None
+        name, woken = self.machine(h)["name"], False
+        if not self.online(h):
+            if not self.cfg["wakeHost"]:
+                return {"state": "ignore", "msg": f"{name} est éteint, le DAS n'est pas joignable"}
+            if not self.wake(h):
+                return {"state": "echec", "msg": f"{name} ne s'est pas réveillé, le DAS n'est pas joignable"}
+            woken = True
+        end = time.time() + DISKS
+        while woken or (self.mon.machines[h]["report"].get("uptime") or 0) < DISKS:
+            try:
+                if self.store("/etat").get("mounted") or time.time() > end:
+                    break
+            except ValueError:
+                if time.time() > end:
+                    break
+            self.show(h, "Attente des disques du DAS")
+            time.sleep(5)
+        return None
+
     def online(self, mid):
         m = self.mon.machines.get(mid)
         return bool(m and m["online"] and time.time() - m["last"] < 40)
@@ -186,6 +231,8 @@ class Night:
         if c["self"]:
             self.show(mid, "Préparation")
             return self.follow(mid, self.store("/local", keep)["id"])
+        if not c["ready"]:
+            raise ValueError("son agent est trop ancien : relance sa commande d'installation")
         if not c["folders"]:
             raise ValueError("aucun dossier choisi pour cet ordinateur")
         woken = False
@@ -196,7 +243,7 @@ class Night:
         try:
             sid = self.store("/ouvrir", keep)["id"]
             with mon.lock:
-                task = mon.tasks.add(mid, {"do": "backup", "session": sid, "port": mon.cfg["sauvegarde"].get("port", PORT), "folders": c["folders"]}, quiet=True)
+                task = mon.tasks.add(mid, {"do": "backup", "session": sid, "port": mon.cfg["sauvegarde"].get("port", PORT), "host": self.remote(), "folders": c["folders"]}, quiet=True)
             return self.follow(mid, sid, task)
         finally:
             if woken:
@@ -256,7 +303,7 @@ class Night:
             t = mon.tasks.items.get(task) if task else None
             if t and t["state"] == "echec":
                 try:
-                    c = http.client.HTTPConnection("127.0.0.1", mon.cfg["sauvegarde"].get("port", PORT), timeout=10)
+                    c = http.client.HTTPConnection(self.remote() or "127.0.0.1", mon.cfg["sauvegarde"].get("port", PORT), timeout=10)
                     c.request("POST", f"/s/{sid}/fin", json.dumps({"error": t["msg"]}))
                     c.getresponse().read()
                 except (OSError, http.client.HTTPException):
@@ -285,7 +332,7 @@ class Night:
                     if self.cfg["brief"]:
                         self.briefing()
                     self.mon.net.testing or self.mon.net.test()
-            if time.time() - self.disk_at > (60 if self.mon.clients else 600) and not self.running:
+            if (time.time() - self.disk_at > (60 if self.mon.clients else 600) or bool(self.host_off()) != bool((self.disk or {}).get("off"))) and not self.running:
                 self.refresh()
             time.sleep(5)
 
@@ -318,7 +365,7 @@ class Night:
         L.append(("Sauvegardes", part or ["Désactivées"]))
         opened = [v.get("title") or "Panne" for k, v in a.open.items() if v.get("sent") and not k.startswith("health:")]
         bad = [r["text"] for r in q("SELECT text FROM events WHERE ts>? AND kind IN('service','down','net') AND (text LIKE '%ne répond plus%' OR text='Le serveur a perdu le réseau') ORDER BY ts", since)]
-        down = [s["name"] for s in mon.services.items if not mon.services.status.get(s["id"], {}).get("up", True)]
+        down = [s["name"] for s in mon.services.items if not (st := mon.services.status.get(s["id"], {})).get("up", True) and not st.get("off")]
         part = [f"❌ {t}, toujours en cours" for t in opened]
         if not opened:
             part.append("✅ Aucune en ce moment" if not down else "⚠️ À surveiller en ce moment : " + a.safe(", ".join(down))[:120])

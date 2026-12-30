@@ -12,6 +12,7 @@ DEFAULTS = [("Cockpit", "https://{ip}:9090", "cockpit"), ("Dev Base", "http://{i
 TYPES = {"svg": "image/svg+xml", "png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
          "ico": "image/x-icon"}
 MAX_LOGO, MAX_SERVICES = 400_000, 60
+BOOTING = 300
 
 
 def plain(s):
@@ -134,6 +135,7 @@ class Services:
             ips |= set(re.findall(r"inet (\d+\.\d+\.\d+\.\d+)/", out))
         except (OSError, subprocess.SubprocessError):
             pass
+        self.addr = {}
         self.own = {i for i in ips if i != "localhost" and not i.startswith("127.")}
 
     def public(self):
@@ -255,6 +257,25 @@ class Services:
 
     lost = False
 
+    def asleep(self, url):
+        """Nom de la machine volontairement éteinte (ou qui vient de démarrer) derrière cette adresse, sinon None."""
+        host = urlsplit(url).hostname or ""
+        ip = host if re.fullmatch(r"\d+(\.\d+){3}", host) else self.addr.get(host)
+        for i, m in self.mon.machines.items():
+            r = m["report"]
+            if ip and ip not in self.own and (ip == r.get("ip") or ip in r.get("ips", [])):
+                fresh = m["online"] and (r.get("uptime") or 0) < BOOTING
+                if fresh or self.mon.pw.wanted(i) or not m["online"] and not self.mon.alerts.watched(i):
+                    return self.mon.label(i)
+        return None
+
+    def find(self, url):
+        host = urlsplit(url).hostname
+        try:
+            self.addr[host] = socket.gethostbyname(host)
+        except (OSError, TypeError, UnicodeError):
+            pass
+
     def check(self):
         with self.mon.lock:
             todo = [dict(s) for s in self.items]
@@ -262,6 +283,7 @@ class Services:
             return
         with ThreadPoolExecutor(8) as ex:
             res = list(ex.map(self.probe, todo))
+            list(ex.map(self.find, [s["url"] for s in todo]))
         lost = sum("Network is unreachable" in str(why) for ok, why, _ in res if not ok) > 1
         with self.mon.lock:
             if lost != self.lost:
@@ -278,6 +300,13 @@ class Services:
                     continue
                 old = self.status.get(s["id"])
                 fails = 0 if ok else (old or {}).get("fails", 0) + 1
+                off = None if ok else self.asleep(s["url"])
+                if off:
+                    self.status[s["id"]] = {"up": False, "off": True, "why": f"éteint avec {off}", "ms": None, "fails": 0,
+                                            "since": old["since"] if old and old.get("off") else time.time()}
+                    continue
+                if old and old.get("off"):
+                    old = None
                 up = ok or bool(old and old["up"] and fails < 2)
                 if old and old["up"] != up:
                     self.mon.event("service", f"{now['name']} " + ("répond de nouveau" if up else f"ne répond plus : {why}"))

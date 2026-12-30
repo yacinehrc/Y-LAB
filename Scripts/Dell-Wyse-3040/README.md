@@ -1,6 +1,6 @@
 # Dell Wyse 3040
 
-Le rôle de cette machine et le choix de ses services sont dans le [README principal](../../README.md#sur-le-dell-wyse-3040).
+Cette machine fait tourner mon tableau de bord **Y-LAB Monitor**, la surveillance Gatus, ma veille technologique et l'hébergement de sites. Son rôle et le choix de ses services sont dans le [README principal](../../README.md#sur-le-dell-wyse-3040).
 
 ```mermaid
 flowchart LR
@@ -10,12 +10,18 @@ flowchart LR
         T["Tunnel Cloudflare"] --> C["Caddy<br/>sites statiques"]
         S["Tailscale Serve<br/>HTTPS"] --> F["FreshRSS<br/>Docker"]
         G["Gatus<br/>Docker"]
+        M["Y-LAB Monitor<br/>systemd"]
     end
     V --> T
     A -- "Tailscale" --> S
     A -- "réseau local" --> G
+    A -- "réseau local" --> M
     G -- "vérifie" --> HP["HP EliteDesk 800 G3 Mini"]
+    G -- "vérifie" --> M
+    M -- "sauvegarde et relais IA" --> HP
+    HP -- "vérifie" --> M
     G -- "pannes" --> D["Discord"]
+    M -- "pannes et résumé" --> D
 ```
 
 | Fichier | Rôle |
@@ -45,7 +51,9 @@ reboot
 
 **4. Installer [Tailscale](https://tailscale.com/download/linux)** et relier la machine à son compte, avec MagicDNS et les certificats HTTPS activés.
 
-**5. Installer les services**, dans cet ordre :
+**5. Installer Y-LAB Monitor**, avec le [guide du tableau de bord](../Y-LAB-Monitor/README.md#déplacer-le-tableau-de-bord-sur-une-autre-machine). Il passe avant Gatus, qui le surveille sur cette machine.
+
+**6. Installer les autres services**, dans cet ordre :
 
 ```bash
 cd ~/dell
@@ -59,8 +67,6 @@ sudo bash sites.sh
 - `sites.sh` : il demande le jeton d'un tunnel créé dans Cloudflare
 
 Le lien et le jeton restent invisibles pendant la saisie.
-
-**6. Installer l'agent Y-LAB Monitor**, avec le [guide du tableau de bord](../Y-LAB-Monitor/README.md).
 
 ## Gérer les sites
 

@@ -76,9 +76,11 @@ scp -r Scripts/HP-EliteDesk-800-G3-Mini USER@XX.XX.XX.XX:relais-ia
 **3. Sur le HP EliteDesk 800 G3 Mini**, avec l'adresse IP et l'adresse MAC du PC Gamer & IA :
 
 ```bash
-sudo bash ~/relais-ia/installer-relais.sh XX.XX.XX.XX XX:XX:XX:XX:XX:XX
+sudo bash ~/relais-ia/installer-relais.sh XX.XX.XX.XX XX:XX:XX:XX:XX:XX XX.XX.XX.XX
 bash ~/relais-ia/installer-webui.sh
 ```
+
+La dernière adresse, facultative, est celle de la machine du tableau de bord [Y-LAB Monitor](../Y-LAB-Monitor/README.md), si ce n'est pas le HP EliteDesk 800 G3 Mini. Le relais accepte sa propre machine, ses conteneurs et cette adresse. Il faut la redonner à chaque installation, sinon son autorisation est effacée.
 
 Le premier compte créé dans Open WebUI devient administrateur. Il faut donc le créer dès la fin de l'installation.
 
