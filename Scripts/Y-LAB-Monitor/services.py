@@ -253,6 +253,8 @@ class Services:
             ok, why = False, f"injoignable ({getattr(e, 'strerror', None) or type(e).__name__})"
         return ok, why, round((time.monotonic() - t) * 1000)
 
+    lost = False
+
     def check(self):
         with self.mon.lock:
             todo = [dict(s) for s in self.items]
@@ -260,7 +262,14 @@ class Services:
             return
         with ThreadPoolExecutor(8) as ex:
             res = list(ex.map(self.probe, todo))
+        lost = sum("Network is unreachable" in str(why) for ok, why, _ in res if not ok) > 1
         with self.mon.lock:
+            if lost != self.lost:
+                self.lost = lost
+                self.mon.event("net", "Le serveur a perdu le réseau" if lost else "Le serveur a retrouvé le réseau")
+            if lost:
+                self.last_check = 0
+                return
             t, day = time.time(), time.strftime("%Y-%m-%d")
             span, self.last_check = min(t - self.last_check, 90) if self.last_check else 0, t
             for s, (ok, why, ms) in zip(todo, res):

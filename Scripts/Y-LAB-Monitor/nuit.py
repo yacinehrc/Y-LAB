@@ -317,13 +317,20 @@ class Night:
                 part.append(f"{icon} {a.safe(r['name'])} : " + (f"{r['files']} fichiers, {a.size(r['bytes'])} copiés" if r["state"] == "ok" else a.safe(r["msg"])[:150]))
         L.append(("Sauvegardes", part or ["Désactivées"]))
         opened = [v.get("title") or "Panne" for k, v in a.open.items() if v.get("sent") and not k.startswith("health:")]
-        bad = [r["text"] for r in q("SELECT text FROM events WHERE ts>? AND kind IN('service','down','net') AND (text LIKE '%ne répond plus%') ORDER BY ts", since)]
+        bad = [r["text"] for r in q("SELECT text FROM events WHERE ts>? AND kind IN('service','down','net') AND (text LIKE '%ne répond plus%' OR text='Le serveur a perdu le réseau') ORDER BY ts", since)]
+        down = [s["name"] for s in mon.services.items if not mon.services.status.get(s["id"], {}).get("up", True)]
         part = [f"❌ {t}, toujours en cours" for t in opened]
-        up(2 if opened else 0)
+        if not opened:
+            part.append("✅ Aucune en ce moment" if not down else "⚠️ À surveiller en ce moment : " + a.safe(", ".join(down))[:120])
+        up(2 if opened else 1 if down else 0)
+        cut = [t for t in bad if "Network is unreachable" in t]
+        bad = [t for t in bad if t not in cut] + ["Le serveur a perdu le réseau"] * bool(len(cut) and "Le serveur a perdu le réseau" not in bad)
+        if bad:
+            part.append("Terminées ou passées, ces dernières 24 h :" if not opened else "Ces dernières 24 h :")
         for t in dict.fromkeys(bad):
             n = bad.count(t)
             part.append("• " + a.safe(t)[:140] + (f" ({n} fois)" if n > 1 else ""))
-        L.append(("Pannes", part[:8] or ["✅ Aucune"]))
+        L.append(("Pannes", part[:10]))
         n = mon.net.summary(since)
         if n["up"] is not None:
             up(1 if n["lost"] > 300 else 0)

@@ -394,6 +394,7 @@ Le serveur et l'agent Linux utilisent la **bibliothèque standard de Python**. S
 | Chercher les adresses IP pouvait réveiller une machine éteinte | Le balayage envoie un paquet à chaque adresse | Les machines connues et éteintes sont ignorées |
 | L'application LSC ne donne pas la clé de la barre LED | Cette clé est nécessaire pour la commander sur le réseau local | Barre ajoutée dans Smart Life, puis clé récupérée une fois avec un projet développeur Tuya gratuit |
 | La page du tableau de bord remontait toute seule | À chaque mise à jour, le dernier bouton cliqué redevenait actif et le navigateur défilait jusqu'à lui | Le bouton reste actif, mais sans faire défiler la page |
+| Le résumé Discord annonçait des pannes déjà terminées | Il listait les pannes des dernières 24 heures sans dire si elles étaient finies, et accusait chaque service quand le serveur perdait le réseau | L'état actuel est affiché en premier, et une perte de réseau donne une seule ligne |
 | La barre LED devient injoignable quand le PC Gamer & IA s'éteint | Elle est alimentée par un port USB du PC Gamer & IA | Le tableau de bord l'affiche comme injoignable et explique pourquoi |
 | Modifier les zones rendait la barre LED injoignable | Le tableau de bord envoyait 88 zones, une par LED, alors que la barre en attend 20 | Dessin limité à 20 zones, et connexion revérifiée avant d'afficher une panne |
 
