@@ -76,9 +76,11 @@ J'ai aussi reproduit ce réseau dans Cisco Packet Tracer : **[simulation, tests 
 
 ### Rack imprimé en 3D
 
-[![Le rack Y-LAB en 3D sur le site](./Images/07-site-3d.jpg)](https://homelab.yacineharrache.fr/)
+[![Le rack Y-LAB en 3D sur le site](./Images/07-site-3d.jpg)](https://y-lab.yacineharrache.fr/)
 
-Le rack en **PLA** est conçu pour trois mini-PC, le DAS, le switch et leurs alimentations : 17 pièces qui s'emboîtent, sans une seule vis. Le PC Gamer & IA reste à l'extérieur. Le [site](https://homelab.yacineharrache.fr/) le démonte pièce par pièce au défilement et présente chaque machine de près. Il montre aussi une machine pas encore en service, le Lenovo ThinkCentre M700 Tiny.
+Le rack en **PLA** est conçu pour trois mini-PC, le DAS, le switch et leurs alimentations : 17 pièces qui s'emboîtent, sans une seule vis. Le PC Gamer & IA reste à l'extérieur. Il n'est **pas encore en service** : aujourd'hui, les machines sont posées sur un meuble.
+
+Le [site](https://y-lab.yacineharrache.fr/) montre les deux en 3D : la page **Actuel** présente le homelab d'aujourd'hui et chaque appareil de près, la page **Futur** montre le rack avec le Lenovo ThinkCentre M700 Tiny.
 
 ---
 
@@ -308,11 +310,8 @@ Ce que je voulais faire au départ, et où j'en suis au 30 décembre 2026.
 | Accéder au homelab à distance sans ouvrir de port | ✅ Atteint | Tailscale pour l'administration, Cloudflare pour les sites publics |
 | Être prévenu en cas de panne | ✅ Atteint | Y-LAB Monitor surveille le réseau, et Gatus surveille le HP EliteDesk 800 G3 Mini depuis une autre machine |
 | Garder mes mots de passe et mes documents chez moi | ✅ Atteint | Vaultwarden, FileBrowser et ONLYOFFICE, sauvegardés chaque soir |
-| Consommer peu d'électricité | 🟠 En partie | Le PC Gamer & IA ne s'allume qu'à la demande, mais le DAS reste allumé avec le HP EliteDesk 800 G3 Mini. La consommation totale n'est pas encore mesurée |
 | Séparer les sites publics de mes données | 🟠 En partie | L'hébergement est prêt sur le Dell Wyse 3040, mes sites sont encore à déplacer |
-| Monter un labo Active Directory sous Proxmox VE | ❌ Pas encore | Le Lenovo ThinkCentre M700 Tiny est reçu, mais pas configuré : je n'en ai pas besoin pour l'instant |
 | Héberger mes photos | ❌ Pas encore | J'ai retiré Immich du HP EliteDesk 800 G3 Mini, je préfère l'installer plus tard sur le Lenovo ThinkCentre M700 Tiny |
-| Bloquer les publicités sur tout le réseau | 🚫 Abandonné | Je n'en ai pas besoin. Le Dell Wyse 3040 sert à la surveillance, à la veille et à l'hébergement |
 
 **Ce qui a changé en route** : le HP EliteDesk 800 G3 Mini devait être le labo, allumé à la demande. Il est devenu le serveur principal, allumé en permanence, et le labo est prévu sur le Lenovo ThinkCentre M700 Tiny.
 
