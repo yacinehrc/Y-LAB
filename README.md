@@ -9,7 +9,7 @@
 
 ![Y-LAB Monitor : les ports du switch, les machines branchées et leurs mesures en direct](./Images/05-monitor-web.png)
 
-**Visiter le homelab en 3D : [homelab.yacineharrache.fr](https://homelab.yacineharrache.fr/)**
+**Visiter le homelab en 3D : [y-lab.yacineharrache.fr](https://y-lab.yacineharrache.fr/)**
 
 ---
 
